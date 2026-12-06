@@ -36,7 +36,9 @@ class GuidesE2eTest {
         freshState(mapOf(CLOCK to Rule(allowMin = 5, windowMin = 120)))
         openHome()
         waitFor(By.desc("About")).click()
-        waitFor(text("How it works")).click()
+        // Below the permissions and the usage stats switch: a scroll away on a small screen.
+        scrollTo(text("How it works"))
+        waitStill(text("How it works")).click()
 
         val heading = waitFor(text("A few minutes, on a loop")).visibleBounds
         val window = waitFor(By.descContains("ageing out of the last two hours")).visibleBounds

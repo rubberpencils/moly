@@ -4,7 +4,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-/** The app's two connections (the rules download and feedback) are opened here. */
+/** The app's connections (the rules download, feedback and the usage counts) are opened here. */
 object Net {
 
     /**

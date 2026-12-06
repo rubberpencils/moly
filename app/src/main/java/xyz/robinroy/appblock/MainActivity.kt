@@ -25,6 +25,9 @@ import android.widget.Switch
 import android.widget.TextView
 import java.util.Calendar
 
+/** A turn of the phone is under way: the screen coming back from it isn't Moly being opened (MainActivity.onStart). */
+private var turning = false
+
 /**
  * Home. One of four states, top to bottom:
  *   setup incomplete  -> a checklist that fixes each permission in a tap
@@ -100,9 +103,28 @@ class MainActivity : Activity() {
         refreshPermRows?.invoke()
     }
 
+    /** Whether this screen was left for one it opened itself (Settings, another page of Moly): coming back isn't opening Moly. */
+    private var wentOut = false
+
+    override fun startActivity(intent: Intent?, options: Bundle?) {
+        wentOut = true
+        super.startActivity(intent, options)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Opened from outside (the launcher, recents, a notification): one
+        // for the day's usage counts. Not for a turn of the phone.
+        if (!wentOut && !turning) Telemetry.count(this, Storage.Count.APP_OPENS)
+        wentOut = false
+        turning = false
+        Telemetry.alive(this)
+    }
+
     /** Left: a rule made here, or usage access allowed from here, shows on the home-screen widget (the blocker may be off). */
     override fun onStop() {
         super.onStop()
+        if (isChangingConfigurations) turning = true
         try { ScreenTimeWidget.screenChanged(this) } catch (e: Exception) {}
     }
 
@@ -500,7 +522,7 @@ class MainActivity : Activity() {
                 "stay.\n\n" +
                 "To spot $name, it looks inside $app for the $name player, by its " +
                 "name in $app's code. It reads no text and nothing about the " +
-                "videos, and nothing leaves your phone.\n\n" +
+                "videos, and what's on screen never leaves your phone.\n\n" +
                 "$app changes often, so while $app is open Moly checks every " +
                 "few hours for updated rules at ${Storage.RULES_HOST}. That " +
                 "download sends nothing about you.",
@@ -639,6 +661,13 @@ class MainActivity : Activity() {
             }
             addView(group, Ui.lp().apply { topMargin = Ui.dp(context, 6) })
 
+            // The one thing Moly sends by itself, and its switch.
+            addView(Ui.eyebrow(context, "Usage stats"), Ui.lp().apply { topMargin = Ui.dp(context, 22) })
+            addView(permission(R.drawable.ic_tune, "Share usage stats",
+                "A few counts a day that help improve Moly. Never which apps you use.",
+                { Telemetry.shared(this@MainActivity) }, ::shareStatsTapped),
+                Ui.lp().apply { topMargin = Ui.dp(context, 6) })
+
             addView(View(context), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 16), 1f))
 
             // The reading: two serif links, set apart by hairlines.
@@ -661,6 +690,35 @@ class MainActivity : Activity() {
         }
         sheet.show(first)
     }
+    /**
+     * "Share usage stats" tapped. Off, it goes straight back on. On, the
+     * maker says what it is and why before it goes off: the only place
+     * that asks, and only of someone about to say no.
+     */
+    private fun shareStatsTapped() {
+        if (!Telemetry.shared(this)) {
+            Telemetry.setShared(this, true)
+            refreshPermRows?.invoke()
+            return
+        }
+        val sheet = Sheet(this)
+        sheet.header("Share usage stats")
+        sheet.message(Storage.TELEMETRY_NOTE)
+        sheet.add(Ui.muted(this, "", 15f).apply {
+            text = Html.fromHtml("Say hi: <a href=\"https://x.com/_RobinRoy\">@_RobinRoy on X</a>", Html.FROM_HTML_MODE_LEGACY)
+            movementMethod = LinkMovementMethod.getInstance()
+            setLinkTextColor(getColor(R.color.ink))
+        }, 12)
+        sheet.actions(
+            sheet.secondary("Turn off") {
+                Telemetry.setShared(this, false)
+                sheet.dismiss()
+                refreshPermRows?.invoke()
+            },
+            sheet.primary("Keep sharing") { sheet.dismiss() })
+        sheet.show()
+    }
+
     // ----------------------------------------------------------- permissions
 
     private fun notificationsEnabled() =
@@ -701,17 +759,23 @@ class MainActivity : Activity() {
                 "block wall over an app whose time is up.\n\n" +
                 "It only looks at which app each window belongs to (and, if you " +
                 "block YouTube Shorts or Instagram Reels, for their player). It " +
-                "never reads what's on screen or what you type, and nothing about " +
-                "you leaves your phone. (In strict mode, if you turn it on, it also " +
-                "looks for its own name on Settings' screens, to cover the ones that " +
-                "would switch it off.)\n\n" +
+                "never reads what's on screen or what you type. (In strict mode, if " +
+                "you turn it on, it also looks for its own name on Settings' screens, " +
+                "to cover the ones that would switch it off.)\n\n" +
+                "Once a day Moly sends its maker a few counts, like how often a wall " +
+                "came up. Never which apps you use. You can turn this off under " +
+                "Share usage stats.\n\n" +
                 "On the next screen, find Moly (under Installed apps or Downloaded " +
                 "apps) and turn it on. Android will warn that it can see and control " +
                 "the screen: that's what every accessibility service is allowed, not " +
                 "what Moly does.\n\n" +
                 "Is the switch greyed out? Open Moly's App info, tap ⋮ at the top, " +
                 "choose \"Allow restricted settings\", then try again.",
-            yes = "Agree and continue", no = "Not now", onYes = ::openAccessibilitySettings)
+            yes = "Agree and continue", no = "Not now") {
+            // The yes the usage counts wait for: the text above says what is sent.
+            Telemetry.agree(this)
+            openAccessibilitySettings()
+        }
     }
 
     private fun openAccessibilitySettings() {

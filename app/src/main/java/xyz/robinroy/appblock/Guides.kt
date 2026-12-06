@@ -36,9 +36,10 @@ object Guides {
         Point(R.drawable.ic_shield, "What it leaves alone",
             "Notifications still arrive, and replies from the notification still work. " +
                 "Messages, downloads, and audio keep running. Only time on screen counts. " +
-                "Nothing about you is sent off the phone: no account, no analytics. The " +
-                "one download is the rules for spotting YouTube's Shorts and " +
-                "Instagram's Reels.")
+                "Which apps you use never leaves the phone, and there's no account. Once " +
+                "a day Moly sends its maker a few counts, like how often a wall came up, " +
+                "which you can switch off under Share usage stats. The one download is " +
+                "the rules for spotting YouTube's Shorts and Instagram's Reels.")
     )
 
     /** The page itself, for pushing onto an open sheet. */

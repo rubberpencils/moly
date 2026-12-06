@@ -1,6 +1,7 @@
 // Every query the Worker runs, in one place: the rest of the code doesn't
 // write SQL. The tables are migrations/*.sql.
 import type { Feedback } from "./feedback.ts";
+import { COUNTERS, SWITCHES, type Telemetry } from "./telemetry.ts";
 
 /** A feedback message as it is stored: what the app sent, and what the server adds. */
 export interface StoredFeedback extends Feedback {
@@ -88,4 +89,63 @@ export async function countUnmailed(
     .bind(id)
     .first<{ n: number }>();
   return row?.n ?? 0;
+}
+
+/** A day's report as it is stored: what the app sent, and what the server adds. */
+export interface StoredTelemetry extends Telemetry {
+  /** UTC, ISO 8601. */
+  receivedAt: string;
+  /** Two letters, from Cloudflare; null when it doesn't know. */
+  country: string | null;
+}
+
+const snake = (name: string) =>
+  name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+// The report's fields in the order they are bound, and their columns.
+const TELEMETRY_FIELDS = [
+  "senderId",
+  "day",
+  "receivedAt",
+  "installDay",
+  "appVersion",
+  "appBuild",
+  "androidSdk",
+  "deviceMaker",
+  "deviceModel",
+  "installSource",
+  "country",
+  "limitedApps",
+  "strict",
+  ...SWITCHES,
+  ...COUNTERS,
+] as const satisfies readonly (keyof StoredTelemetry)[];
+const TELEMETRY_COLUMNS = TELEMETRY_FIELDS.map(snake);
+
+/**
+ * Saves a phone's day. A day already there is replaced whole: a finished
+ * day's numbers are final, so the same report sent twice (its first answer
+ * lost on the way) leaves what one would.
+ */
+export async function saveTelemetry(
+  db: D1Database,
+  row: StoredTelemetry,
+): Promise<void> {
+  const replaced = TELEMETRY_COLUMNS.filter(
+    (column) => column !== "sender_id" && column !== "day",
+  );
+  await db
+    .prepare(
+      `INSERT INTO telemetry_daily (${TELEMETRY_COLUMNS.join(", ")})
+       VALUES (${TELEMETRY_COLUMNS.map(() => "?").join(", ")})
+       ON CONFLICT (sender_id, day) DO UPDATE SET
+         ${replaced.map((column) => `${column} = excluded.${column}`).join(", ")}`,
+    )
+    .bind(
+      ...TELEMETRY_FIELDS.map((field) => {
+        const value = row[field];
+        return typeof value === "boolean" ? Number(value) : value;
+      }),
+    )
+    .run();
 }

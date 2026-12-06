@@ -10,9 +10,11 @@ import {
   markEmailed,
   type StoredFeedback,
   saveFeedback,
+  saveTelemetry,
 } from "./db.ts";
 import { feedbackMail, sendEmail } from "./email.ts";
 import { MAX_BODY_BYTES, parseFeedback } from "./feedback.ts";
+import { MAX_TELEMETRY_BYTES, parseTelemetry } from "./telemetry.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -113,6 +115,36 @@ app.post("/api/feedback", async (c) => {
   }
 
   return c.json({ id: row.id, receivedAt: row.receivedAt }, 201);
+});
+
+// A phone's usage counts for one finished day (src/telemetry.ts says what
+// they are). The app sends a day until it hears a yes, and drops one it is
+// told is invalid: so 400 is only for a report that will never be right.
+app.post("/api/telemetry", async (c) => {
+  if (
+    !c.req.header("content-type")?.toLowerCase().startsWith("application/json")
+  ) {
+    return c.json({ error: "unsupported_media_type" }, 415);
+  }
+  const text = await bodyUpTo(c.req.raw, MAX_TELEMETRY_BYTES);
+  if (text === null) return c.json({ error: "too_large" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return c.json({ error: "invalid", field: "body" }, 400);
+  }
+  const now = Date.now();
+  const parsed = parseTelemetry(body, now);
+  if (!parsed.ok) return c.json({ error: "invalid", field: parsed.field }, 400);
+
+  const country = (c.req.raw.cf?.country as string | undefined) ?? null;
+  await saveTelemetry(c.env.DB, {
+    ...parsed.telemetry,
+    receivedAt: new Date(now).toISOString(),
+    country: country && /^[A-Z]{2}$/.test(country) ? country : null,
+  });
+  return c.json({ day: parsed.telemetry.day }, 201);
 });
 
 // An unknown API path answers in JSON, like the rest of the API.

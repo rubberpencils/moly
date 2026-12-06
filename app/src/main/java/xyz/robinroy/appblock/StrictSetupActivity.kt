@@ -167,7 +167,8 @@ class StrictSetupActivity : Activity() {
                 "other powers, and lets go as soon as strict mode ends.\n\n" +
                 "While strict mode is on, Moly also looks for its own name on the screens of " +
                 "Settings, the uninstall prompt and the permission pages, and covers the ones that " +
-                "would switch it off. It reads nothing else there, and nothing leaves your phone.\n\n" +
+                "would switch it off. It reads nothing else there, and what's on those screens " +
+                "never leaves your phone.\n\n" +
                 "On the next screen, tap Activate.",
             yes = "Open settings", no = "Not now") {
             Strict.choose(this, way, cooldownMin, pass)
