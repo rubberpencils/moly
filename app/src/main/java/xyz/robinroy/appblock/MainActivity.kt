@@ -711,6 +711,13 @@ class MainActivity : Activity() {
             // As wide as its words: the empty rest of the line isn't the link.
             layoutParams = Ui.lp(Ui.WRAP)
         }, 12)
+        // For whoever would sooner write a mail.
+        sheet.add(Ui.muted(this, "", 15f).apply {
+            text = Html.fromHtml("Or email <a href=\"mailto:hi@trymoly.com\">hi@trymoly.com</a>", Html.FROM_HTML_MODE_LEGACY)
+            movementMethod = LinkMovementMethod.getInstance()
+            setLinkTextColor(getColor(R.color.ink))
+            layoutParams = Ui.lp(Ui.WRAP)
+        }, 6)
         sheet.actions(
             sheet.secondary("Turn off") {
                 Telemetry.setShared(this, false)
@@ -764,9 +771,6 @@ class MainActivity : Activity() {
                 "never reads what's on screen or what you type. (In strict mode, if " +
                 "you turn it on, it also looks for its own name on Settings' screens, " +
                 "to cover the ones that would switch it off.)\n\n" +
-                "Once a day Moly sends its maker a few counts, like how often a wall " +
-                "came up. Never which apps you use. You can turn this off under " +
-                "Share usage stats.\n\n" +
                 "On the next screen, find Moly (under Installed apps or Downloaded " +
                 "apps) and turn it on. Android will warn that it can see and control " +
                 "the screen: that's what every accessibility service is allowed, not " +
@@ -774,7 +778,8 @@ class MainActivity : Activity() {
                 "Is the switch greyed out? Open Moly's App info, tap ⋮ at the top, " +
                 "choose \"Allow restricted settings\", then try again.",
             yes = "Agree and continue", no = "Not now") {
-            // The yes the usage counts wait for: the text above says what is sent.
+            // The usage counts wait for this yes: nothing is counted on a
+            // phone where Moly was never set up.
             Telemetry.agree(this)
             openAccessibilitySettings()
         }

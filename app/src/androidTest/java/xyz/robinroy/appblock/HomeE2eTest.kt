@@ -21,8 +21,6 @@ import xyz.robinroy.appblock.E2e.shell
 import xyz.robinroy.appblock.E2e.text
 import xyz.robinroy.appblock.E2e.textContains
 import xyz.robinroy.appblock.E2e.waitFor
-import xyz.robinroy.appblock.E2e.waitStill
-import xyz.robinroy.appblock.E2e.scrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -204,9 +202,7 @@ class HomeE2eTest {
         waitFor(text("Accessibility")).click()
         waitFor(text("Turn on Moly in Accessibility"))
         waitFor(textContains("never reads what's on screen"))
-        // The sheet is longer than a small screen: its yes is a scroll away.
-        scrollTo(text("Agree and continue"))
-        waitStill(text("Agree and continue")).click()
+        waitFor(text("Agree and continue")).click()
 
         assertTrue("Accessibility settings didn't open",
             appears(By.pkg("com.android.settings"), timeout = E2e.WAIT))

@@ -12,8 +12,8 @@ import kotlin.concurrent.thread
  * The usage counts Moly sends its maker: a day's worth, once that day is
  * over (what they are, and the rules, are in Storage's "usage counts").
  * Nothing here knows an app's name. It counts only once the user has
- * agreed to the accessibility disclosure, which tells them, and while
- * "Share usage stats" is on; there is no scheduler, so a finished day goes
+ * agreed to the accessibility disclosure (so never on a phone where Moly
+ * wasn't set up), and while "Share usage stats" is on; there is no scheduler, so a finished day goes
  * out when the blocker's hourly timer or Moly's own screen next looks.
  */
 object Telemetry {
@@ -33,7 +33,7 @@ object Telemetry {
 
     private fun today() = Storage.dayOf(System.currentTimeMillis(), TimeZone.getDefault())
 
-    /** Whether the user said yes to the accessibility disclosure, which says what is sent. */
+    /** Whether the user said yes to the accessibility disclosure: Moly was set up here. */
     fun agreed(ctx: Context): Boolean = prefs(ctx).getBoolean("agreed", false)
 
     /** The user's yes to the accessibility disclosure. */

@@ -35,8 +35,8 @@ import org.junit.runner.RunWith
 import java.util.TimeZone
 
 /**
- * The usage counts, end to end: told of in the accessibility sheet and
- * counted only after its yes, the switch in the info sheet and what it
+ * The usage counts, end to end: counted only after the yes to the
+ * accessibility sheet, the switch in the info sheet and what it
  * says before it goes off, what is counted, and a finished day going to
  * the server (the tests' own stand-in: a debug build sends nowhere).
  */
@@ -65,7 +65,7 @@ class TelemetryE2eTest {
     private val fiveInTwoHours = xyz.robinroy.appblock.Rule(allowMin = 5, windowMin = 120)
 
     @Test
-    fun usageCounts_areToldOfInTheAccessibilitySheet_andStartOnlyWithItsYes() {
+    fun usageCounts_startOnlyWithTheYesToTheAccessibilitySheet() {
         freshState()
         setBlocker(false)
         openHome()
@@ -78,12 +78,12 @@ class TelemetryE2eTest {
 
         waitFor(text("Accessibility")).click()
         waitFor(text("Turn on Moly in Accessibility"))
-        waitFor(textContains("Once a day Moly sends its maker a few counts"))
-        waitFor(textContains("Never which apps you use."))
-        waitFor(textContains("under Share usage stats"))
-        shot("telemetry-1-disclosure")
-        // The sheet is longer than a small screen now: its yes is a scroll away.
-        waitStill(scrollTo(text("Agree and continue")).let { text("Agree and continue") }).click()
+        // Not now: still nothing.
+        waitFor(text("Not now")).click()
+        assertTrue(device.wait(Until.gone(text("Not now")), E2e.WAIT))
+        assertFalse(Telemetry.agreed(ctx))
+        waitFor(text("Accessibility")).click()
+        waitFor(text("Agree and continue")).click()
         assertTrue("Accessibility settings didn't open", appears(By.pkg("com.android.settings")))
         assertTrue(Telemetry.agreed(ctx))
 
@@ -112,6 +112,8 @@ class TelemetryE2eTest {
         waitStill(row).click()
         waitFor(textContains("I'm Robin, an indie dev building Moly."))
         waitFor(textContains("Never which apps you use, what's on your screen or anything you type."))
+        // And an address, for whoever would sooner write a mail.
+        waitFor(textContains("hi@trymoly.com"))
         shot("telemetry-3-popup")
 
         // His name is a link to him.
