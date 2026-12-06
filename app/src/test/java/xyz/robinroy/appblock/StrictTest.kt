@@ -611,8 +611,8 @@ class StrictTest {
         override fun nextInt(bound: Int): Int = numbers[next++].also { check(it in 0 until bound) }
     }
 
-    /** Strict mode on, with its codes: support 483921, unlock 207664. */
-    private val coded = Storage.withCodes(on, dealing(483921, 207664))
+    /** Strict mode on, with its unlock code: 207664. */
+    private val coded = Storage.withCode(on, dealing(207664))
 
     @Test
     fun `a code is six digits, zeros in front kept`() {
@@ -622,40 +622,31 @@ class StrictTest {
     }
 
     @Test
-    fun `strict mode gets its codes when it's on, and keeps them`() {
-        assertEquals("483921", coded.supportCode)
+    fun `strict mode gets its unlock code when it's on, and keeps it`() {
         assertEquals("207664", coded.unlockCode)
         assertEquals(0, coded.unlockTries)
-        // Asked again, it has them: nothing new is made.
-        assertEquals(coded, Storage.withCodes(coded, dealing()))
+        // Asked again, it has one: nothing new is made, and the tries so far stand.
+        assertEquals(coded, Storage.withCode(coded, dealing()))
+        assertEquals(coded.copy(unlockTries = 3), Storage.withCode(coded.copy(unlockTries = 3), dealing()))
         // Off or only chosen, it has none.
-        assertEquals(Storage.Strict(), Storage.withCodes(Storage.Strict(), dealing()))
-        assertEquals(Storage.Strict(pending = true), Storage.withCodes(Storage.Strict(pending = true), dealing()))
+        assertEquals(Storage.Strict(), Storage.withCode(Storage.Strict(), dealing()))
+        assertEquals(Storage.Strict(pending = true), Storage.withCode(Storage.Strict(pending = true), dealing()))
     }
 
     @Test
-    fun `a missing code is made, the one there kept`() {
-        val half = Storage.withCodes(coded.copy(unlockCode = "", unlockTries = 3), dealing(111222))
-        assertEquals("483921", half.supportCode)
-        assertEquals("111222", half.unlockCode)
-        assertEquals(0, half.unlockTries)
+    fun `strict mode on without a code is given one, its tries from zero`() {
+        val made = Storage.withCode(on.copy(unlockTries = 3), dealing(111222))
+        assertEquals("111222", made.unlockCode)
+        assertEquals(0, made.unlockTries)
     }
 
     @Test
-    fun `the codes end with strict mode`() {
+    fun `the code ends with strict mode`() {
         val ended = Storage.strictEnded(coded.copy(unlockTries = 2))
-        assertEquals("", ended.supportCode)
         assertEquals("", ended.unlockCode)
         assertEquals(0, ended.unlockTries)
-        // The next time it's on, new ones.
-        val again = Storage.withCodes(ended.copy(on = true), dealing(1, 2))
-        assertEquals("000001", again.supportCode)
-        assertEquals("000002", again.unlockCode)
-    }
-
-    @Test
-    fun `a code is shown in two halves`() {
-        assertEquals("483\u00A0921", Storage.fmtCode("483921"))
+        // The next time it's on, a new one.
+        assertEquals("000002", Storage.withCode(ended.copy(on = true), dealing(2)).unlockCode)
     }
 
     @Test
@@ -694,11 +685,6 @@ class StrictTest {
     }
 
     @Test
-    fun `the support code is not the unlock code`() {
-        assertEquals(Storage.UnlockOutcome.WRONG, Storage.tryUnlock(coded, coded.supportCode, dealing()).outcome)
-    }
-
-    @Test
     fun `the fifth wrong code in a row spends the unlock code`() {
         var s = coded
         repeat(Storage.UNLOCK_TRIES - 1) { s = Storage.tryUnlock(s, "111111", dealing()).state }
@@ -707,7 +693,6 @@ class StrictTest {
         val fifth = Storage.tryUnlock(s, "111111", dealing(555_000))
         assertEquals(Storage.UnlockOutcome.SPENT, fifth.outcome)
         assertEquals("555000", fifth.state.unlockCode)
-        assertEquals("483921", fifth.state.supportCode)
         assertEquals(0, fifth.state.unlockTries)
         assertTrue(fifth.state.on)
         assertEquals("Too many wrong tries, so that code no longer works. Send a new support message to get another.",
@@ -727,21 +712,21 @@ class StrictTest {
     }
 
     @Test
-    fun `a message to support carries the codes only while strict mode is on`() {
+    fun `a message to support carries the unlock code only while strict mode is on`() {
         assertEquals(mapOf("strict" to "off"), Storage.strictSetup(Storage.Strict()))
         assertEquals(mapOf("strict" to "pending"), Storage.strictSetup(Storage.Strict(pending = true)))
         assertEquals(mapOf("strict" to "cooldown"), Storage.strictSetup(on))
         assertEquals(
-            listOf("strict" to "plug", "support_code" to "483921", "unlock_code" to "207664"),
+            listOf("strict" to "plug", "unlock_code" to "207664"),
             Storage.strictSetup(coded.copy(wayOut = Storage.WayOut.PLUG)).toList())
         assertEquals(mapOf("strict" to "off"), Storage.strictSetup(Storage.strictEnded(coded)))
     }
 
     @Test
-    fun `the codes round-trip through JSON, and strict mode stored without them reads as before`() {
+    fun `the code round-trips through JSON, and strict mode stored without one reads as before`() {
         val tried = coded.copy(unlockTries = 3)
         assertEquals(tried, Storage.strictFromJson(Storage.strictToJson(tried)))
-        // Written by a build before the codes: on, with none (Strict.check makes them).
+        // Written by a build before the code: on, with none (Strict.check makes it).
         val old = """{"on":true,"pending":false,"wayOut":"plug","cooldownMin":15,"cooldownEnds":0,
             "passUses":[],"passStarted":0,"passInUse":0}"""
         val read = Storage.strictFromJson(old)

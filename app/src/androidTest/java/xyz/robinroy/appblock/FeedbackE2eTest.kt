@@ -133,8 +133,7 @@ class FeedbackE2eTest {
         assertEquals(true, setup.getBoolean("accessibility"))
         assertEquals(1, setup.getInt("limited_apps"))
         assertEquals("off", setup.getString("strict"))
-        // Strict mode's codes only go while it's on.
-        assertFalse(setup.has("support_code"))
+        // Strict mode's unlock code only goes while it's on.
         assertFalse(setup.has("unlock_code"))
         // The app that is limited is counted, never named.
         assertFalse(body.toString(), body.toString().contains(CLOCK))

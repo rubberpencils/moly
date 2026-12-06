@@ -33,7 +33,7 @@ object Strict {
     /** How strict mode ended: through the way out, safe mode (the admin found off), or adb. */
     enum class Ending { PLUGGED_IN, COOLDOWN, ADMIN_OFF, ADB, CODE }
 
-    /** Makes the support and unlock codes (Storage.withCodes): not guessable from anything on the phone. */
+    /** Makes the unlock code (Storage.withCode): not guessable from anything on the phone. */
     private val random = java.security.SecureRandom()
 
     fun admin(ctx: Context) = ComponentName(ctx, StrictAdmin::class.java)
@@ -143,9 +143,9 @@ object Strict {
         val s = Storage.loadStrict(ctx)
         if (s.on) return
         if (!s.pending) { Log.i(TAG, "admin enabled outside strict mode: letting go"); releaseAdmin(ctx); return }
-        Storage.saveStrict(ctx, Storage.withCodes(s.copy(on = true, pending = false, cooldownEnds = 0,
+        Storage.saveStrict(ctx, Storage.withCode(s.copy(on = true, pending = false, cooldownEnds = 0,
             passStarted = 0, passInUse = 0, passUses = emptyList(),
-            supportCode = "", unlockCode = "", unlockTries = 0), random))
+            unlockCode = "", unlockTries = 0), random))
         Log.i(TAG, "on: ${s.wayOut}, cooldown ${s.cooldownMin} min, pass ${s.pass}")
         changed(ctx)
     }
@@ -184,8 +184,8 @@ object Strict {
             return s
         }
         if (!adminActive(ctx)) return end(ctx, Ending.ADMIN_OFF)
-        // On since before the build that brought the codes: it gets them now.
-        Storage.withCodes(s, random).let { if (it != s) { s = it; Storage.saveStrict(ctx, s) } }
+        // On since before the build that brought the unlock code: it gets one now.
+        Storage.withCode(s, random).let { if (it != s) { s = it; Storage.saveStrict(ctx, s) } }
         val now = System.currentTimeMillis()
         // Run out: strict mode stays on, its notification now says Turn off is unlocked.
         if (Storage.cooldownDone(s, now) && unlockShown != s.cooldownEnds) notifyCooldown(ctx, s)

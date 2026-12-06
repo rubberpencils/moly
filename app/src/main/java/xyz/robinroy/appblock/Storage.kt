@@ -687,9 +687,9 @@ object Storage {
      * no cooldown counting or no pass open; `passUses` is the pass's own
      * usage log, like an app's. An open pass only counts while a blocked app
      * is on screen: `passInUse` is when one came on screen (the time since
-     * not logged yet), 0 while none is. `supportCode`, `unlockCode` and
-     * `unlockTries` are the last way out, a code from support (withCodes):
-     * empty and 0 while strict mode is off.
+     * not logged yet), 0 while none is. `unlockCode` and `unlockTries` are
+     * the last way out, a code from support (withCode): empty and 0 while
+     * strict mode is off.
      */
     data class Strict(
         val on: Boolean = false,
@@ -701,7 +701,6 @@ object Storage {
         val passUses: List<Pair<Long, Long>> = emptyList(),
         val passStarted: Long = 0,
         val passInUse: Long = 0,
-        val supportCode: String = "",
         val unlockCode: String = "",
         val unlockTries: Int = 0,
     )
@@ -890,22 +889,22 @@ object Storage {
      */
     fun passAfterRestart(s: Strict): Strict = if (s.passInUse != 0L) s.copy(passInUse = 0) else s
 
-    /** Strict mode over: the choices kept for next time, everything running dropped, its codes with it. */
+    /** Strict mode over: the choices kept for next time, everything running dropped, its code with it. */
     fun strictEnded(s: Strict) =
         s.copy(on = false, pending = false, cooldownEnds = 0, passStarted = 0, passInUse = 0, passUses = emptyList(),
-            supportCode = "", unlockCode = "", unlockTries = 0)
+            unlockCode = "", unlockTries = 0)
 
     // ---- strict mode's last way out: a code from support ----
     //
     // For someone locked out of something they need now, with a long
-    // cooldown ahead of them. While strict mode is on, the phone holds two
-    // random 6-digit codes of its own making: the support code, which the
-    // user can read out, and the unlock code, which no screen shows. Both
-    // go with a message sent from Help & feedback (strictSetup), so support
-    // can find that message and send the unlock code back to whoever they
-    // decide to let out. Typed on the unlock sheet (StrictActivity, behind
-    // UNLOCK_TAPS taps on the big circle), it ends strict mode. The codes
-    // last as long as strict mode does: the next time it's on, new ones.
+    // cooldown ahead of them. While strict mode is on, the phone holds a
+    // random 6-digit code of its own making, which no screen shows. It
+    // goes with a message sent from Help & feedback (strictSetup), and
+    // support sends it back by hand to whoever they decide to let out,
+    // with where to type it: the unlock sheet (StrictActivity, behind
+    // UNLOCK_TAPS taps on the big circle), where it ends strict mode.
+    // Nothing in the app says any of this: support does. The code lasts as
+    // long as strict mode does: the next time it's on, a new one.
 
     /** Taps on the strict page's big circle that open the unlock sheet. */
     const val UNLOCK_TAPS = 15
@@ -917,19 +916,13 @@ object Storage {
     fun newCode(random: java.util.Random): String = random.nextInt(1_000_000).toString().padStart(6, '0')
 
     /**
-     * Strict mode with its codes: made when it's on without them (it just
-     * went on, or has been on since before the build that brought them),
-     * left alone when it has them or is off.
+     * Strict mode with its unlock code: made when it's on without one (it
+     * just went on, or has been on since before the build that brought the
+     * code), left alone when it has one or is off.
      */
-    fun withCodes(s: Strict, random: java.util.Random): Strict =
-        if (!s.on || (s.supportCode.isNotEmpty() && s.unlockCode.isNotEmpty())) s
-        else s.copy(
-            supportCode = s.supportCode.ifEmpty { newCode(random) },
-            unlockCode = s.unlockCode.ifEmpty { newCode(random) },
-            unlockTries = 0)
-
-    /** A code as it's shown and read out, in two halves: "483 921" (a no-break space). */
-    fun fmtCode(code: String): String = code.chunked(3).joinToString("\u00A0")
+    fun withCode(s: Strict, random: java.util.Random): Strict =
+        if (!s.on || s.unlockCode.isNotEmpty()) s
+        else s.copy(unlockCode = newCode(random), unlockTries = 0)
 
     /** The digits of what was typed, in plain 0-9: "207 664" is 207664. */
     fun codeDigits(typed: String): String =
@@ -944,7 +937,7 @@ object Storage {
      * `typed` tried as the unlock code. Anything but six digits isn't a
      * try. A wrong code is counted, and the UNLOCK_TRIES-th in a row spends
      * the unlock code: a new one replaces it, which support only learns
-     * from the next message, so the codes can't be guessed through.
+     * from the next message, so the code can't be guessed through.
      */
     fun tryUnlock(s: Strict, typed: String, random: java.util.Random): UnlockTry {
         val digits = codeDigits(typed)
@@ -970,7 +963,7 @@ object Storage {
 
     /**
      * What a message to support says about strict mode: which way out it's
-     * on with, and its two codes while it's on.
+     * on with, and its unlock code while it's on.
      */
     fun strictSetup(s: Strict): Map<String, Any> = linkedMapOf<String, Any>(
         "strict" to when {
@@ -979,10 +972,7 @@ object Storage {
             else -> "off"
         }
     ).apply {
-        if (s.on && s.supportCode.isNotEmpty() && s.unlockCode.isNotEmpty()) {
-            put("support_code", s.supportCode)
-            put("unlock_code", s.unlockCode)
-        }
+        if (s.on && s.unlockCode.isNotEmpty()) put("unlock_code", s.unlockCode)
     }
 
     /**
@@ -1976,9 +1966,9 @@ object Storage {
     //   {"on": true, "pending": false, "wayOut": "cooldown", "cooldownMin": 15,
     //    "pass": {"allow": 5, "window": 1440}, "cooldownEnds": 0,
     //    "passUses": [[startMs, endMs], ...], "passStarted": 0, "passInUse": 0,
-    //    "supportCode": "483921", "unlockCode": "207664", "unlockTries": 0}
+    //    "unlockCode": "207664", "unlockTries": 0}
     //
-    // The codes came after 2.8.0, and are there only while it's on (withCodes).
+    // The code came after 2.8.0, and is there only while it's on (withCode).
     //
     // (Up to 2.4.0 it held a "clock" anchor of its own too, now the app's one: CLOCK_PREFS.)
 
@@ -1992,7 +1982,6 @@ object Storage {
         put("passUses", JSONArray().apply { for ((a, b) in s.passUses) put(JSONArray().put(a).put(b)) })
         put("passStarted", s.passStarted)
         put("passInUse", s.passInUse)
-        if (s.supportCode.isNotEmpty()) put("supportCode", s.supportCode)
         if (s.unlockCode.isNotEmpty()) put("unlockCode", s.unlockCode)
         if (s.unlockTries != 0) put("unlockTries", s.unlockTries)
     }.toString()
@@ -2011,7 +2000,6 @@ object Storage {
             passUses = (0 until uses.length()).map { uses.getJSONArray(it).let { iv -> iv.getLong(0) to iv.getLong(1) } },
             passStarted = o.optLong("passStarted"),
             passInUse = o.optLong("passInUse"),
-            supportCode = o.optString("supportCode"),
             unlockCode = o.optString("unlockCode"),
             unlockTries = o.optInt("unlockTries"))
     } catch (e: Exception) { Strict() }

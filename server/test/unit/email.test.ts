@@ -113,15 +113,14 @@ describe("a support request", () => {
 });
 
 describe("a message sent in strict mode", () => {
-  it("shows the phone's support and unlock codes, zeros in front kept", () => {
+  it("shows the phone's unlock code, zeros in front kept", () => {
     const locked = {
       ...row,
       kind: "support" as const,
-      diagnostics:
-        '{"strict":"cooldown","support_code":"483921","unlock_code":"004219"}',
+      diagnostics: '{"strict":"cooldown","unlock_code":"004219"}',
     };
     expect(feedbackMail(locked, "m@example.com").text).toContain(
-      "Setup: strict: cooldown, support_code: 483921, unlock_code: 004219",
+      "Setup: strict: cooldown, unlock_code: 004219",
     );
   });
 });

@@ -84,7 +84,7 @@ object Feedback {
             "usage_access" to usageAccessGranted(ctx),
             "notifications" to ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
         )
-        // Strict mode, and with it on the codes support needs to let someone out.
+        // Strict mode, and with it on the code support needs to let someone out.
         diagnostics += Storage.strictSetup(strict)
         diagnostics += linkedMapOf<String, Any>(
             "limited_apps" to Storage.loadRules(ctx).size,

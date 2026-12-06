@@ -394,8 +394,9 @@ class StrictActivity : Activity() {
     }
 
     /**
-     * Where a code from support is typed. It shows the support code to
-     * quote; the unlock code itself is never on screen (Storage.tryUnlock).
+     * Where a code from support is typed. It explains nothing: support
+     * tells whoever they let out where this is and what to type, and the
+     * code itself is never on screen (Storage.tryUnlock).
      */
     private fun unlockSheet() {
         val s = Strict.check(this)
@@ -417,9 +418,7 @@ class StrictActivity : Activity() {
             setTextColor(getColor(R.color.warn))
             visibility = View.GONE
         }
-        sheet.header("Unlock code", "Locked out of something you need right now? Send a support message from " +
-            "Help & feedback, and we'll reply with a code that turns strict mode off.")
-        sheet.message("Your support code: ${Storage.fmtCode(s.supportCode)}")
+        sheet.header("Enter code")
         sheet.add(field)
         sheet.add(note, 10)
         sheet.actions(sheet.secondary("Cancel"), sheet.primary("Unlock") {

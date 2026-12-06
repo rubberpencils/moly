@@ -638,7 +638,6 @@ class StrictE2eTest {
         freshState()
         strictOn(Storage.WayOut.COOLDOWN, cooldownMin = 7 * 24 * 60)
         val codes = Storage.loadStrict(ctx)
-        assertTrue(codes.supportCode, Regex("[0-9]{6}").matches(codes.supportCode))
         assertTrue("no unlock code was made", Regex("[0-9]{6}").matches(codes.unlockCode))
         openHome()
         waitFor(By.desc("Strict mode is on")).click()
@@ -647,13 +646,15 @@ class StrictE2eTest {
         // Nothing after fourteen taps on the clock; the sheet on the fifteenth.
         val clock = waitStill(text("cooldown")).visibleCenter
         repeat(Storage.UNLOCK_TAPS - 1) { device.click(clock.x, clock.y) }
-        assertFalse("the sheet opened early", appears(text("Unlock code"), 1_500))
+        assertFalse("the sheet opened early", appears(text("Enter code"), 1_500))
         device.click(clock.x, clock.y)
-        waitStill(text("Unlock code"))
+        waitStill(text("Enter code"))
 
-        // It shows the code to quote to support, never the one that unlocks.
-        waitFor(text("Your support code: ${Storage.fmtCode(codes.supportCode)}"))
+        // A box to type in and nothing more: no code on screen, and no word of
+        // where one comes from (support tells whoever they let out).
+        waitFor(By.clazz(EditText::class.java))
         assertEquals("the unlock code is on screen", null, device.findObject(textContains(codes.unlockCode)))
+        assertEquals("the sheet says where a code comes from", null, device.findObject(textContains("support")))
         shot("unlock-1-sheet")
 
         // Not a whole code: said so, and not counted.
@@ -676,7 +677,6 @@ class StrictE2eTest {
         shot("unlock-3-spent")
         val fresh = Storage.loadStrict(ctx)
         assertTrue(fresh.on)
-        assertEquals(codes.supportCode, fresh.supportCode)
         assertTrue("the unlock code wasn't replaced", fresh.unlockCode != codes.unlockCode)
         tryCode(codes.unlockCode)
         waitFor(text("That's not the code. 4 tries left."))
@@ -704,16 +704,16 @@ class StrictE2eTest {
         val chip = waitStill(text("Not plugged in")).visibleBounds
         val middle = chip.top - (80 * ctx.resources.displayMetrics.density).toInt()
         repeat(Storage.UNLOCK_TAPS) { device.click(chip.centerX(), middle) }
-        waitStill(text("Unlock code"))
+        waitStill(text("Enter code"))
 
         waitFor(text("Cancel")).click()
-        assertTrue(device.wait(Until.gone(text("Unlock code")), E2e.WAIT))
+        assertTrue(device.wait(Until.gone(text("Enter code")), E2e.WAIT))
         assertTrue(Storage.loadStrict(ctx).on)
         waitFor(text("Plug in to unlock Turn off."))
     }
 
     @Test
-    fun aSupportMessage_sentInStrictMode_carriesBothCodes() {
+    fun aSupportMessage_sentInStrictMode_carriesTheUnlockCode() {
         freshState()
         val posted = mutableListOf<JSONObject>()
         Feedback.post = { body ->
@@ -734,7 +734,6 @@ class StrictE2eTest {
 
         val setup = synchronized(posted) { posted.single() }.getJSONObject("diagnostics")
         assertEquals("cooldown", setup.getString("strict"))
-        assertEquals(codes.supportCode, setup.getString("support_code"))
         assertEquals(codes.unlockCode, setup.getString("unlock_code"))
         // The copy the phone keeps for "Your past messages" doesn't hold the unlock code.
         assertFalse(Storage.loadSentFeedback(ctx).toString().contains(codes.unlockCode))
