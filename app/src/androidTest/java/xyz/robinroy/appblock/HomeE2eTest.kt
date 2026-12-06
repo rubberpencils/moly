@@ -202,6 +202,16 @@ class HomeE2eTest {
         waitFor(text("Accessibility")).click()
         waitFor(text("Turn on Moly in Accessibility"))
         waitFor(textContains("never reads what's on screen"))
+
+        // Not now: the sheet closes and Moly is still what's on screen.
+        waitFor(text("Not now")).click()
+        assertTrue("the sheet didn't close",
+            device.wait(Until.gone(text("Turn on Moly in Accessibility")), E2e.WAIT))
+        waitFor(text("Accessibility"))
+        assertEquals("Not now left Moly", ctx.packageName, device.currentPackageName)
+
+        // Asked again, and agreed to: on to the system's settings.
+        waitFor(text("Accessibility")).click()
         waitFor(text("Agree and continue")).click()
 
         assertTrue("Accessibility settings didn't open",
