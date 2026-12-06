@@ -38,14 +38,14 @@ object Telemetry {
      * here at least once. It stays so with the blocker off again, which is
      * a thing its maker wants to hear of.
      */
-    fun setUp(ctx: Context): Boolean = prefs(ctx).getBoolean("setUp", false)
+    fun isSetUp(ctx: Context): Boolean = prefs(ctx).getBoolean("setUp", false)
 
     /**
      * The blocker has started, its one caller says: the user switched it
      * on, or Android brought it back after a restart or an update.
      */
     fun blockerStarted(ctx: Context) {
-        if (!setUp(ctx)) prefs(ctx).edit().putBoolean("setUp", true).apply()
+        if (!isSetUp(ctx)) prefs(ctx).edit().putBoolean("setUp", true).apply()
     }
 
     /** "Share usage stats": on unless the user switched it off. */
@@ -56,7 +56,7 @@ object Telemetry {
         prefs(ctx).edit().putBoolean("shared", on).apply { if (!on) remove("days") }.apply()
     }
 
-    private fun active(ctx: Context) = setUp(ctx) && shared(ctx)
+    private fun active(ctx: Context) = isSetUp(ctx) && shared(ctx)
 
     private fun days(ctx: Context) = Storage.telemetryDaysFromJson(prefs(ctx).getString("days", null))
 

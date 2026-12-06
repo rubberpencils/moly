@@ -74,7 +74,7 @@ class TelemetryE2eTest {
 
         // Moly has been opened, and nothing was counted: it isn't set up here yet.
         waitFor(text("Accessibility"))
-        assertFalse(Telemetry.setUp(ctx))
+        assertFalse(Telemetry.isSetUp(ctx))
         Telemetry.count(ctx, Count.WALLS)
         assertEquals(emptyMap<String, Map<Count, Int>>(), kept())
 
@@ -82,12 +82,12 @@ class TelemetryE2eTest {
         waitFor(text("Accessibility")).click()
         waitFor(text("Agree and continue")).click()
         assertTrue("Accessibility settings didn't open", appears(By.pkg("com.android.settings")))
-        assertFalse(Telemetry.setUp(ctx))
+        assertFalse(Telemetry.isSetUp(ctx))
 
         // The blocker starts: switched on by the user there, or brought
         // back by Android after an update, with nothing tapped in Moly.
         setBlocker(true)
-        assertTrue("the blocker started and Moly isn't set up", eventually { Telemetry.setUp(ctx) })
+        assertTrue("the blocker started and Moly isn't set up", eventually { Telemetry.isSetUp(ctx) })
 
         // From here on a day is kept: opened once more, counted once.
         openHome()
@@ -97,7 +97,7 @@ class TelemetryE2eTest {
         // And with the blocker off again it still is: that a phone's
         // blocker is off is what its maker needs to hear.
         setBlocker(false)
-        assertTrue(Telemetry.setUp(ctx))
+        assertTrue(Telemetry.isSetUp(ctx))
         assertFalse(Telemetry.about(ctx).accessibility)
         openHome()
         assertTrue("opening Moly with the blocker off wasn't counted", eventually { counted(Count.APP_OPENS) == 2 })
