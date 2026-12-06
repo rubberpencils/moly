@@ -65,6 +65,7 @@ class WidgetE2eTest {
 
     @get:Rule(order = 0)
     val leave = E2e.Cleanup {
+        Update.resetForTests(ctx)
         // The widget goes with its host: none is left placed.
         try { host?.stopListening(); host?.deleteHost() } catch (e: Exception) {}
         shell("appops set ${ctx.packageName} GET_USAGE_STATS allow")
@@ -219,6 +220,34 @@ class WidgetE2eTest {
         History.insertForTests(ctx, more)
         openApp(CLOCK)
         assertTrue("the widget still shows ${drawn(id)}, not $after", E2e.eventually { after in drawn(id) })
+    }
+
+    @Test
+    fun onABuildTooOld_theWidgetAsksForTheUpdate_andOpensMoly() {
+        freshState()
+        val id = place(300, 200)
+        assertTrue("the widget shows ${drawn(id)}", E2e.eventually { drawn(id) == listOf("SCREEN TIME", "Today", "0 minutes", "[chart]") })
+
+        // The server's oldest allowed version passes this build: the widget says so in place of the numbers.
+        Update.rememberForTests(ctx, "99.0.0")
+        val ask = "Update Moly. This version of Moly is out of date."
+        E2e.waitForFresh(By.desc(ask))
+        assertEquals(listOf("Update Moly", "This version of Moly is out of date. Tap to update."), drawn(id))
+        E2e.shot("update-3-widget")
+
+        // Too small for both lines: the name of the thing to do.
+        resize(id, 120, 48)
+        assertTrue("the small widget shows ${drawn(id)}", E2e.eventually { drawn(id) == listOf("Update Moly") })
+        resize(id, 300, 200)
+
+        // A tap opens Moly's home screen, where the update is (not the usage page).
+        E2e.waitForFresh(By.desc(ask)).click()
+        waitFor(textContains("Update it to go on using it."))
+
+        // Allowed again: the numbers are back.
+        device.pressHome()
+        Update.rememberForTests(ctx, "0.0.1")
+        assertTrue("the widget still shows ${drawn(id)}", E2e.eventually { drawn(id) == listOf("SCREEN TIME", "Today", "0 minutes", "[chart]") })
     }
 
     @Test

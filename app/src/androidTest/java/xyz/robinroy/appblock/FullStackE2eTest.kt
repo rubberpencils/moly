@@ -44,6 +44,7 @@ class FullStackE2eTest {
 
     @get:Rule(order = 0)
     val leave = E2e.Cleanup {
+        Update.resetForTests(ctx)
         Feedback.resetForTests()
         Feeds.useForTests(null)
         Feeds.useServerForTests(null, null)
@@ -268,5 +269,27 @@ class FullStackE2eTest {
         // And they are the ones in the APK, or newer: never something the app would refuse for age.
         val shipped = Feeds.rules(ctx)!!.updated
         assertFalse(Storage.openSignedRules(file)!!.updated < shipped)
+    }
+
+    // ---- the oldest allowed version ----
+
+    @Test
+    fun theOldestAllowedVersion_isAskedOfTheServer_andKept() {
+        // The app as shipped asks GET /api/min-version of this server (a
+        // debug build asks no one unless told to), and keeps what it says.
+        freshState()
+        backend = Backend.need()
+        Feedback.apiBase = backend
+        Update.fetch = Update::fetchFromServer
+        val (status, body) = Backend.get("/api/min-version")
+        assertEquals(200, status)
+        val served = org.json.JSONObject(body).getString("minVersion")
+
+        openHome()
+        assertTrue("the app kept ${Update.rememberedForTests(ctx)}, the server says $served",
+            eventually { Update.rememberedForTests(ctx) == served })
+        // The server in the repo never asks for more than the app in the repo is.
+        assertFalse(Update.tooOld(ctx))
+        waitFor(text("Block an app"))
     }
 }

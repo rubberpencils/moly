@@ -201,6 +201,8 @@ object E2e {
         Feedback.post = { _ -> throw AssertionError("this test sends feedback but didn't say what the server answers") }
         // No usage counts kept and nowhere to send them (the blocker starting, below, sets Moly up).
         Telemetry.resetForTests(ctx)
+        // This build allowed, and nobody to ask whether it still is.
+        Update.resetForTests(ctx)
         // An empty screen-time history, and no syncing by itself: tests seed what they need.
         History.autoSync = false
         History.resetForTests(ctx)

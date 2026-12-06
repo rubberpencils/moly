@@ -286,6 +286,25 @@ rules in `Storage.kt`'s "usage counts", `TelemetryTest`,
 - Its prefs file, `telemetry` (`Storage.TELEMETRY_PREFS`), is left out of
   Auto Backup like strict mode's. Debug builds send nothing.
 
+## Forced updates
+
+`MIN_VERSION` in `server/wrangler.jsonc` is the oldest version of the app
+still allowed (`GET /api/min-version`). A phone on an older one says so
+on its home screen, on every full-size wall and on the widget, with the
+way to Google Play's update screen (`Update.kt`, the rules in
+`Storage.kt`'s "updates", `UpdateTest`, `UpdateE2eTest`).
+
+- **Raise `MIN_VERSION` only once that release has reached everyone on
+  Google Play.** It is one number for every phone: until then the others
+  are asked for an update they can't get. A unit test keeps it from
+  passing the app's own version.
+- Too old never weakens blocking or strict mode, and never hides the
+  Strict mode button or Help: only the app list and its controls go.
+- Debug builds ask no server (`Update.fetch` is null), like the usage
+  counts: no test or development build reaches trymoly.com.
+- Moly is distributed on Google Play only: a GitHub release attaches no
+  APK. (`scripts/deploy.sh` builds one for the phone on the desk.)
+
 ## Website
 
 The pages in `web/` are served at the root of `trymoly.com`:

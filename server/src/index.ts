@@ -15,10 +15,23 @@ import {
 import { feedbackMail, sendEmail } from "./email.ts";
 import { MAX_BODY_BYTES, parseFeedback } from "./feedback.ts";
 import { MAX_TELEMETRY_BYTES, parseTelemetry } from "./telemetry.ts";
+import { minVersion } from "./version.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
 app.get("/api/health", (c) => c.json({ ok: true }));
+
+// The oldest version of the app still allowed: a build older than this
+// asks its user to update (Update.kt). The app keeps the last answer that
+// was a version, so one it can't read (a 500) changes nothing there.
+app.get("/api/min-version", (c) => {
+  const version = minVersion(c.env.MIN_VERSION);
+  if (version === null) return c.json({ error: "unavailable" }, 500);
+  // Never from a cache: a number set too high by mistake has to be gone
+  // from the next answer.
+  c.header("Cache-Control", "no-store");
+  return c.json({ minVersion: version });
+});
 
 /** The request's body as text, or null once it passes `max` bytes. */
 async function bodyUpTo(request: Request, max: number): Promise<string | null> {

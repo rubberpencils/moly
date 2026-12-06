@@ -46,6 +46,14 @@
   "send_email": [{ "name": "EMAIL" }],
   "secrets": { "required": ["FEEDBACK_TO"] },
 
+  // The oldest version of the app still allowed (GET /api/min-version).
+  // A phone on an older one asks its user to update: on Moly's home
+  // screen, on every wall and on the widget. Raise it only once the
+  // release it names has reached everyone on Google Play: until then
+  // those phones have nothing to update to. It can't be set above the
+  // app's own version in app/build.gradle.kts (a unit test holds it).
+  "vars": { "MIN_VERSION": "2.8.0" },
+
   // Cloudflare creates the DNS record and the certificate for it.
   "routes": [{ "pattern": "trymoly.com", "custom_domain": true }],
   // Only on trymoly.com: no second copy at moly.<account>.workers.dev.

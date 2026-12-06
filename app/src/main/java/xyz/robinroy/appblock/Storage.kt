@@ -2193,6 +2193,71 @@ object Storage {
      */
     fun feedbackRefused(status: Int): Boolean = status in 400..499
 
+    // ---- updates: the oldest version of Moly still allowed ----
+    //
+    // The server names it (GET /api/min-version: MIN_VERSION in
+    // server/wrangler.jsonc). A build older than that asks to be updated,
+    // on the home screen, on the wall and on the widget, and goes on
+    // blocking as before. What the server said is kept and compared with
+    // the build's own version each time one of those is drawn, so an
+    // update installed puts them back with nothing asked. No answer, or
+    // one that isn't a version, changes nothing.
+
+    /** What the phone was last told ("update.xml"), left out of Auto Backup: another phone asks for itself. */
+    const val UPDATE_PREFS = "update"
+    /** Between two asks, while this build is allowed. */
+    const val UPDATE_CHECK_MS = 4 * 60 * 60_000L
+    /** While it is too old the blocker's timer asks every hour, */
+    const val UPDATE_HELD_CHECK_MS = 60 * 60_000L
+    /** and Moly opened asks again (a minute apart at least): a number set too high by mistake is gone at the next look. */
+    const val UPDATE_OPENED_CHECK_MS = 60_000L
+
+    const val UPDATE_TITLE = "Update Moly"
+    const val UPDATE_NOTE = "This version of Moly is out of date."
+
+    /** A version's numbers ("2.9.0" and "2.9.0-local": 2, 9, 0); null for what isn't a version. */
+    fun versionParts(version: String?): List<Int>? {
+        val numbers = version?.trim()?.substringBefore('-') ?: return null
+        if (!Regex("""\d{1,6}(\.\d{1,6}){0,3}""").matches(numbers)) return null
+        return numbers.split('.').map { it.toInt() }
+    }
+
+    /**
+     * Whether a build at version `own` is older than `min`, number by
+     * number (2.9.0 is older than 2.10.0, and 2.9 is 2.9.0). A version
+     * that can't be read on either side: not too old, since asking for an
+     * update there is none of is worse than not asking.
+     */
+    fun tooOld(own: String?, min: String?): Boolean {
+        val a = versionParts(own) ?: return false
+        val b = versionParts(min) ?: return false
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x < y
+        }
+        return false
+    }
+
+    /** The server's answer, read: its `minVersion` if that is a plain version, else null (and what was known stands). */
+    fun minVersionFrom(body: String?): String? = try {
+        JSONObject(body ?: "").optString("minVersion").trim().takeIf { '-' !in it && versionParts(it) != null }
+    } catch (e: Exception) { null }
+
+    /** Whether to ask the server again: never asked, the clock put back, or long enough since the last answer. */
+    fun updateCheckDue(lastAnswer: Long, now: Long, tooOld: Boolean, opened: Boolean): Boolean {
+        val gap = if (!tooOld) UPDATE_CHECK_MS else if (opened) UPDATE_OPENED_CHECK_MS else UPDATE_HELD_CHECK_MS
+        return lastAnswer == 0L || lastAnswer > now || now - lastAnswer >= gap
+    }
+
+    /**
+     * Whether a wall also asks for the update: a full-size one over a spent
+     * app or a feed. A smaller wall has no room for it, and strict mode's
+     * is over Settings, where the way to Moly isn't the point.
+     */
+    fun wallAsksToUpdate(tooOld: Boolean, size: WallSize, kind: WallKind): Boolean =
+        tooOld && size == WallSize.FULL && kind != WallKind.STRICT
+
     // ---- usage counts: what Moly tells its maker about a day ----
     //
     // Counts and switches, never which apps: how often a wall came up, how

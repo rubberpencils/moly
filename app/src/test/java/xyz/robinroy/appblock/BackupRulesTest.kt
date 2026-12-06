@@ -34,6 +34,7 @@ class BackupRulesTest {
 
     private val leftOut = listOf("sharedpref" to "${Storage.STRICT_PREFS}.xml", "sharedpref" to "${Storage.CLOCK_PREFS}.xml",
         "sharedpref" to "${Storage.TELEMETRY_PREFS}.xml",
+        "sharedpref" to "${Storage.UPDATE_PREFS}.xml",
         "database" to Storage.HISTORY_DB, "database" to "${Storage.HISTORY_DB}-journal")
 
     @Test

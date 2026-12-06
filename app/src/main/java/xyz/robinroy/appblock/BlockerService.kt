@@ -97,7 +97,8 @@ class BlockerService : AccessibilityService() {
 
     /** What a wall shows (`feed`: the feed it's over, on a FEED wall); when it changes, the wall is built anew. */
     private data class Look(val kind: Storage.WallKind, val feed: Storage.Feed?, val size: Storage.WallSize,
-                            val popUp: Boolean, val homeButton: Boolean, val passesTouches: Boolean)
+                            val popUp: Boolean, val homeButton: Boolean, val passesTouches: Boolean,
+                            val update: Boolean = false)
     private class Wall(val view: View, var bounds: Storage.Bounds, val look: Look)
     private data class Timer(val deadline: Long, val level: Int)
 
@@ -145,6 +146,8 @@ class BlockerService : AccessibilityService() {
             // The usage counts ride the same timer: today is a day Moly
             // ran, and a finished day goes to the server (Telemetry).
             Telemetry.alive(this@BlockerService)
+            // And so does asking the server whether this build is still allowed (Update).
+            Update.check(this@BlockerService, opened = false)
             handler.postDelayed(this, History.SERVICE_SYNC_MS)
         }
     }
@@ -281,14 +284,18 @@ class BlockerService : AccessibilityService() {
         countedKinds = kinds
         for (pkg in walls.keys.toList()) if (stepAside || pkg !in kinds) hideWall(pkg)
         val pip = Storage.pipApps(windows)
+        // A build the server calls too old says so on its full-size walls (never throws: unsure is no).
+        val tooOld = Update.tooOld(this)
         if (!stepAside) for ((pkg, kind) in kinds) {
             val app = onScreen.getValue(pkg)
             val bounds = Storage.wallBounds(app, windows, screen.y)
             val popUp = Storage.isPopUp(app, screen.x, screen.y)
             // A pop-up leaves the rest of the screen usable: no button needed there.
             val feed = if (kind == Storage.WallKind.FEED) Feeds.feed(pkg) else null
-            val look = Look(kind, feed, Storage.wallSize(toDp(bounds.width), toDp(bounds.height)), popUp,
-                homeButton && !popUp, Storage.wallPassesTouches(kind, pkg in pip))
+            val size = Storage.wallSize(toDp(bounds.width), toDp(bounds.height))
+            val look = Look(kind, feed, size, popUp,
+                homeButton && !popUp, Storage.wallPassesTouches(kind, pkg in pip),
+                Storage.wallAsksToUpdate(tooOld, size, kind))
             showWall(pkg, rules[pkg], bounds, look)
         }
         val closing = if (stepAside) emptySet() else Storage.pipsToClose(kinds, pip, pipsAsked)
@@ -700,6 +707,19 @@ class BlockerService : AccessibilityService() {
                 topMargin = Ui.dp(context, if (full) 36 else 16)
             })
 
+            // This build is too old: say so under the wall's own words, with
+            // the way to Moly, where the update is. The wall stays as it is.
+            if (look.update) {
+                addView(Ui.muted(context, Storage.UPDATE_NOTE, 14f).apply { gravity = Gravity.CENTER },
+                    LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).apply { topMargin = Ui.dp(context, 36) })
+                addView(Ui.secondaryButton(context, Storage.UPDATE_TITLE) {
+                    try {
+                        startActivity(Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    } catch (e: Exception) { Log.w(TAG, "couldn't open Moly from the wall", e) }
+                }, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP).apply { topMargin = Ui.dp(context, 12) })
+            }
+
             // Settle in: no fade of the wall itself (it must cover instantly).
             for (i in 0 until childCount) Ui.enter(getChildAt(i), i)
         }
@@ -749,6 +769,12 @@ class BlockerService : AccessibilityService() {
 
         /** Leave picture-in-picture windows open (`false`), as if the system ignored the close: the e2e tests' fallback. */
         fun closePipForTests(close: Boolean) { closesPip = close }
+
+        /** What a wall says may have changed (this build became too old, or stopped being so): look at the screen again. */
+        fun lookAgain() {
+            val service = instance ?: return
+            service.handler.post { if (instance === service) service.refresh() }
+        }
 
         /** The running service, while it's switched on (the e2e tests wait on it). */
         @Volatile var instance: BlockerService? = null
