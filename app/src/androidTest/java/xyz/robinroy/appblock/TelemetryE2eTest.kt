@@ -126,7 +126,9 @@ class TelemetryE2eTest {
         instrumentation.addMonitor(monitor)
         try {
             val link = waitStill(textContains("@_RobinRoy on X")).visibleBounds
-            // The link is the line's second half: a tap on its name.
+            // The line is as wide as its words, and the link is all of it
+            // after "Say hi:": a tap three quarters along lands on the name.
+            assertTrue("the line is wider than its words: $link", link.width() < device.displayWidth * 2 / 3)
             device.click(link.left + link.width() * 3 / 4, link.centerY())
             val until = System.currentTimeMillis() + E2e.WAIT
             while (opened == null && System.currentTimeMillis() < until) Thread.sleep(100)

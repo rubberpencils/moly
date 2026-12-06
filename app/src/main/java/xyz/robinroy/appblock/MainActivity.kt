@@ -708,6 +708,8 @@ class MainActivity : Activity() {
             text = Html.fromHtml("Say hi: <a href=\"https://x.com/_RobinRoy\">@_RobinRoy on X</a>", Html.FROM_HTML_MODE_LEGACY)
             movementMethod = LinkMovementMethod.getInstance()
             setLinkTextColor(getColor(R.color.ink))
+            // As wide as its words: the empty rest of the line isn't the link.
+            layoutParams = Ui.lp(Ui.WRAP)
         }, 12)
         sheet.actions(
             sheet.secondary("Turn off") {
