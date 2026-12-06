@@ -706,6 +706,20 @@ class StrictE2eTest {
         repeat(Storage.UNLOCK_TAPS) { device.click(chip.centerX(), middle) }
         waitStill(text("Enter code"))
 
+        // Nobody counts to fifteen that well: the taps after the last one,
+        // which land outside the sheet, don't close it.
+        repeat(3) { device.click(chip.centerX(), middle) }
+        assertFalse("a tap too many closed the sheet", device.wait(Until.gone(text("Enter code")), 1_500))
+
+        // So it has a close button of its own...
+        waitFor(By.desc("Close")).click()
+        assertTrue(device.wait(Until.gone(text("Enter code")), E2e.WAIT))
+        assertTrue(Storage.loadStrict(ctx).on)
+        waitFor(text("Plug in to unlock Turn off."))
+
+        // ...beside Cancel. Fifteen more taps bring it back.
+        repeat(Storage.UNLOCK_TAPS) { device.click(chip.centerX(), middle) }
+        waitStill(text("Enter code"))
         waitFor(text("Cancel")).click()
         assertTrue(device.wait(Until.gone(text("Enter code")), E2e.WAIT))
         assertTrue(Storage.loadStrict(ctx).on)

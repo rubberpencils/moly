@@ -397,6 +397,10 @@ class StrictActivity : Activity() {
      * Where a code from support is typed. It explains nothing: support
      * tells whoever they let out where this is and what to type, and the
      * code itself is never on screen (Storage.tryUnlock).
+     *
+     * Unlike every other sheet, a tap outside doesn't close it: nobody
+     * counts their taps on the circle that well, and the one after the
+     * last would shut what it just opened. So it has a close button.
      */
     private fun unlockSheet() {
         val s = Strict.check(this)
@@ -418,7 +422,10 @@ class StrictActivity : Activity() {
             setTextColor(getColor(R.color.warn))
             visibility = View.GONE
         }
-        sheet.header("Enter code")
+        sheet.setCanceledOnTouchOutside(false)
+        sheet.header("Enter code", trailing = Ui.iconButton(this, R.drawable.ic_close, "Close", 40, filled = false) {
+            sheet.dismiss()
+        })
         sheet.add(field)
         sheet.add(note, 10)
         sheet.actions(sheet.secondary("Cancel"), sheet.primary("Unlock") {

@@ -51,8 +51,12 @@ class Sheet(host: Activity) : Dialog(host, R.style.SheetDialog) {
         }
     }
 
-    /** Title (and optional subtitle), with an optional leading view such as an app icon. */
-    fun header(title: String, subtitle: String? = null, leading: View? = null): Sheet {
+    /**
+     * Title (and optional subtitle), with an optional leading view such as
+     * an app icon. `trailing` sits at the far end: a close button, for the
+     * one sheet a tap outside doesn't close (StrictActivity's unlock sheet).
+     */
+    fun header(title: String, subtitle: String? = null, leading: View? = null, trailing: View? = null): Sheet {
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(Ui.display(context, title, 26f))
@@ -68,6 +72,10 @@ class Sheet(host: Activity) : Dialog(host, R.style.SheetDialog) {
                 (leading.layoutParams as LinearLayout.LayoutParams).marginEnd = Ui.dp(context, 14)
             }
             addView(texts, Ui.lp(0).apply { weight = 1f })
+            if (trailing != null) {
+                addView(trailing)
+                (trailing.layoutParams as LinearLayout.LayoutParams).marginStart = Ui.dp(context, 14)
+            }
         })
         return this
     }
