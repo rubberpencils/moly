@@ -602,4 +602,135 @@ class StrictTest {
         assertEquals("1:02:03", Storage.fmtClock(62.min + 3_000))
         assertEquals("3d 4:05:06", Storage.fmtClock(3L * day.min + 245.min + 6_000))
     }
+
+    // ---- the last way out: a code from support ----
+
+    /** A Random that hands out these numbers in turn. */
+    private fun dealing(vararg numbers: Int) = object : java.util.Random() {
+        private var next = 0
+        override fun nextInt(bound: Int): Int = numbers[next++].also { check(it in 0 until bound) }
+    }
+
+    /** Strict mode on, with its unlock code: 207664. */
+    private val coded = Storage.withCode(on, dealing(207664))
+
+    @Test
+    fun `a code is six digits, zeros in front kept`() {
+        assertEquals("004219", Storage.newCode(dealing(4219)))
+        assertEquals("000000", Storage.newCode(dealing(0)))
+        assertEquals("999999", Storage.newCode(dealing(999_999)))
+    }
+
+    @Test
+    fun `strict mode gets its unlock code when it's on, and keeps it`() {
+        assertEquals("207664", coded.unlockCode)
+        assertEquals(0, coded.unlockTries)
+        // Asked again, it has one: nothing new is made, and the tries so far stand.
+        assertEquals(coded, Storage.withCode(coded, dealing()))
+        assertEquals(coded.copy(unlockTries = 3), Storage.withCode(coded.copy(unlockTries = 3), dealing()))
+        // Off or only chosen, it has none.
+        assertEquals(Storage.Strict(), Storage.withCode(Storage.Strict(), dealing()))
+        assertEquals(Storage.Strict(pending = true), Storage.withCode(Storage.Strict(pending = true), dealing()))
+    }
+
+    @Test
+    fun `strict mode on without a code is given one, its tries from zero`() {
+        val made = Storage.withCode(on.copy(unlockTries = 3), dealing(111222))
+        assertEquals("111222", made.unlockCode)
+        assertEquals(0, made.unlockTries)
+    }
+
+    @Test
+    fun `the code ends with strict mode`() {
+        val ended = Storage.strictEnded(coded.copy(unlockTries = 2))
+        assertEquals("", ended.unlockCode)
+        assertEquals(0, ended.unlockTries)
+        // The next time it's on, a new one.
+        assertEquals("000002", Storage.withCode(ended.copy(on = true), dealing(2)).unlockCode)
+    }
+
+    @Test
+    fun `the unlock code unlocks, however it's typed`() {
+        for (typed in listOf("207664", "207 664", " 207-664 ", "\u0662\u0660\u0667\u0666\u0666\u0664")) {
+            val t = Storage.tryUnlock(coded, typed, dealing())
+            assertEquals(typed, Storage.UnlockOutcome.UNLOCKED, t.outcome)
+            assertEquals(coded, t.state)
+            assertEquals(null, Storage.unlockNote(t))
+        }
+    }
+
+    @Test
+    fun `anything but six digits isn't a try`() {
+        for (typed in listOf("", "   ", "2076", "20766", "2076641", "unlock")) {
+            val t = Storage.tryUnlock(coded, typed, dealing())
+            assertEquals(typed, Storage.UnlockOutcome.INCOMPLETE, t.outcome)
+            assertEquals(coded, t.state)
+            assertEquals("The code has 6 digits.", Storage.unlockNote(t))
+        }
+    }
+
+    @Test
+    fun `a wrong code is counted, and says how many tries are left`() {
+        val first = Storage.tryUnlock(coded, "111111", dealing())
+        assertEquals(Storage.UnlockOutcome.WRONG, first.outcome)
+        assertEquals(1, first.state.unlockTries)
+        assertEquals("207664", first.state.unlockCode)
+        assertEquals("That's not the code. 4 tries left.", Storage.unlockNote(first))
+
+        val fourth = Storage.tryUnlock(coded.copy(unlockTries = 3), "111111", dealing())
+        assertEquals(Storage.UnlockOutcome.WRONG, fourth.outcome)
+        assertEquals("That's not the code. 1 try left.", Storage.unlockNote(fourth))
+        // The right code still works after wrong ones.
+        assertEquals(Storage.UnlockOutcome.UNLOCKED, Storage.tryUnlock(fourth.state, "207664", dealing()).outcome)
+    }
+
+    @Test
+    fun `the fifth wrong code in a row spends the unlock code`() {
+        var s = coded
+        repeat(Storage.UNLOCK_TRIES - 1) { s = Storage.tryUnlock(s, "111111", dealing()).state }
+        assertEquals(4, s.unlockTries)
+
+        val fifth = Storage.tryUnlock(s, "111111", dealing(555_000))
+        assertEquals(Storage.UnlockOutcome.SPENT, fifth.outcome)
+        assertEquals("555000", fifth.state.unlockCode)
+        assertEquals(0, fifth.state.unlockTries)
+        assertTrue(fifth.state.on)
+        assertEquals("Too many wrong tries, so that code no longer works. Send a new support message to get another.",
+            Storage.unlockNote(fifth))
+
+        // The old code is dead; the new one, which only the next message carries, works.
+        assertEquals(Storage.UnlockOutcome.WRONG, Storage.tryUnlock(fifth.state, "207664", dealing()).outcome)
+        assertEquals(Storage.UnlockOutcome.UNLOCKED, Storage.tryUnlock(fifth.state, "555000", dealing()).outcome)
+    }
+
+    @Test
+    fun `with strict mode off, or no code made yet, nothing unlocks`() {
+        assertEquals(Storage.UnlockOutcome.INCOMPLETE,
+            Storage.tryUnlock(Storage.Strict(), "000000", dealing()).outcome)
+        assertEquals(Storage.UnlockOutcome.INCOMPLETE, Storage.tryUnlock(on, "", dealing()).outcome)
+        assertEquals(Storage.UnlockOutcome.INCOMPLETE, Storage.tryUnlock(on, "000000", dealing()).outcome)
+    }
+
+    @Test
+    fun `a message to support carries the unlock code only while strict mode is on`() {
+        assertEquals(mapOf("strict" to "off"), Storage.strictSetup(Storage.Strict()))
+        assertEquals(mapOf("strict" to "pending"), Storage.strictSetup(Storage.Strict(pending = true)))
+        assertEquals(mapOf("strict" to "cooldown"), Storage.strictSetup(on))
+        assertEquals(
+            listOf("strict" to "plug", "unlock_code" to "207664"),
+            Storage.strictSetup(coded.copy(wayOut = Storage.WayOut.PLUG)).toList())
+        assertEquals(mapOf("strict" to "off"), Storage.strictSetup(Storage.strictEnded(coded)))
+    }
+
+    @Test
+    fun `the code round-trips through JSON, and strict mode stored without one reads as before`() {
+        val tried = coded.copy(unlockTries = 3)
+        assertEquals(tried, Storage.strictFromJson(Storage.strictToJson(tried)))
+        // Written by a build before the code: on, with none (Strict.check makes it).
+        val old = """{"on":true,"pending":false,"wayOut":"plug","cooldownMin":15,"cooldownEnds":0,
+            "passUses":[],"passStarted":0,"passInUse":0}"""
+        val read = Storage.strictFromJson(old)
+        assertEquals(Storage.Strict(on = true, wayOut = Storage.WayOut.PLUG), read)
+        assertEquals("", read.unlockCode)
+    }
 }

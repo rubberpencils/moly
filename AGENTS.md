@@ -245,8 +245,10 @@ blocker walls any screen of the "guarded" system apps (Settings, the package
 installer, the permission controller: `Strict.guardedPackages`) that shows
 Moly's name, until that app leaves the screen. Rules only get stricter
 (`Storage.loosens`). It ends through the user's way out (plugged in, or a
-cooldown), the admin found off (safe mode, where Moly doesn't run), or
-adb. The decisions are in `Storage.kt` (`StrictTest`), the moving parts in
+cooldown), a code from support (`Storage.tryUnlock`: the phone makes it,
+a support message carries it to us, and it's typed behind 15 taps on the
+strict page's circle), the admin found off (safe mode, where Moly doesn't
+run), or adb. The decisions are in `Storage.kt` (`StrictTest`), the moving parts in
 `Strict.kt`, the screens in `StrictActivity`/`StrictSetupActivity`, the
 end-to-end tests in `StrictE2eTest`.
 

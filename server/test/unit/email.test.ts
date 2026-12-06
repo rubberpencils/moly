@@ -112,6 +112,19 @@ describe("a support request", () => {
   });
 });
 
+describe("a message sent in strict mode", () => {
+  it("shows the phone's unlock code, zeros in front kept", () => {
+    const locked = {
+      ...row,
+      kind: "support" as const,
+      diagnostics: '{"strict":"cooldown","unlock_code":"004219"}',
+    };
+    expect(feedbackMail(locked, "m@example.com").text).toContain(
+      "Setup: strict: cooldown, unlock_code: 004219",
+    );
+  });
+});
+
 describe("messages that were never mailed", () => {
   it("are counted at the foot of the next mail that is, with where to find them", () => {
     const mail = feedbackMail(row, "m@example.com", { unmailed: 3 });

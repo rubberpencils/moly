@@ -83,11 +83,10 @@ object Feedback {
             "battery_exempt" to batteryExempt(ctx),
             "usage_access" to usageAccessGranted(ctx),
             "notifications" to ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-            "strict" to when {
-                strict.on -> strict.wayOut.name.lowercase()
-                strict.pending -> "pending"
-                else -> "off"
-            },
+        )
+        // Strict mode, and with it on the code support needs to let someone out.
+        diagnostics += Storage.strictSetup(strict)
+        diagnostics += linkedMapOf<String, Any>(
             "limited_apps" to Storage.loadRules(ctx).size,
             "shorts_blocked" to ("com.google.android.youtube" in feeds),
             "reels_blocked" to ("com.instagram.android" in feeds),

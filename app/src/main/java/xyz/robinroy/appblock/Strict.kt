@@ -31,7 +31,10 @@ object Strict {
     private const val NOTIF_ENDED = 102
 
     /** How strict mode ended: through the way out, safe mode (the admin found off), or adb. */
-    enum class Ending { PLUGGED_IN, COOLDOWN, ADMIN_OFF, ADB }
+    enum class Ending { PLUGGED_IN, COOLDOWN, ADMIN_OFF, ADB, CODE }
+
+    /** Makes the unlock code (Storage.withCode): not guessable from anything on the phone. */
+    private val random = java.security.SecureRandom()
 
     fun admin(ctx: Context) = ComponentName(ctx, StrictAdmin::class.java)
 
@@ -140,8 +143,9 @@ object Strict {
         val s = Storage.loadStrict(ctx)
         if (s.on) return
         if (!s.pending) { Log.i(TAG, "admin enabled outside strict mode: letting go"); releaseAdmin(ctx); return }
-        Storage.saveStrict(ctx, s.copy(on = true, pending = false, cooldownEnds = 0, passStarted = 0,
-            passInUse = 0, passUses = emptyList()))
+        Storage.saveStrict(ctx, Storage.withCode(s.copy(on = true, pending = false, cooldownEnds = 0,
+            passStarted = 0, passInUse = 0, passUses = emptyList(),
+            unlockCode = "", unlockTries = 0), random))
         Log.i(TAG, "on: ${s.wayOut}, cooldown ${s.cooldownMin} min, pass ${s.pass}")
         changed(ctx)
     }
@@ -180,6 +184,8 @@ object Strict {
             return s
         }
         if (!adminActive(ctx)) return end(ctx, Ending.ADMIN_OFF)
+        // On since before the build that brought the unlock code: it gets one now.
+        Storage.withCode(s, random).let { if (it != s) { s = it; Storage.saveStrict(ctx, s) } }
         val now = System.currentTimeMillis()
         // Run out: strict mode stays on, its notification now says Turn off is unlocked.
         if (Storage.cooldownDone(s, now) && unlockShown != s.cooldownEnds) notifyCooldown(ctx, s)
@@ -252,6 +258,21 @@ object Strict {
         if (!Storage.canTurnOff(s, System.currentTimeMillis(), pluggedIn(ctx))) return false
         end(ctx, if (s.wayOut == Storage.WayOut.PLUG) Ending.PLUGGED_IN else Ending.COOLDOWN)
         return true
+    }
+
+    /**
+     * A code typed on the unlock sheet: the unlock code ends strict mode,
+     * a wrong one is counted, and too many spend the code (Storage.tryUnlock).
+     */
+    fun tryUnlock(ctx: Context, typed: String): Storage.UnlockTry {
+        val s = check(ctx)
+        val t = Storage.tryUnlock(s, typed, random)
+        if (t.outcome == Storage.UnlockOutcome.UNLOCKED) end(ctx, Ending.CODE)
+        else if (t.state != s) {
+            Storage.saveStrict(ctx, t.state)
+            Log.i(TAG, "unlock code: ${t.outcome.name.lowercase()}")
+        }
+        return t
     }
 
     fun startPass(ctx: Context) {

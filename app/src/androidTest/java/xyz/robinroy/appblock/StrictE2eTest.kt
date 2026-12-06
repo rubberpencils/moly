@@ -2,6 +2,7 @@ package xyz.robinroy.appblock
 
 import android.app.NotificationManager
 import android.content.Intent
+import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -27,11 +28,14 @@ import xyz.robinroy.appblock.E2e.setBlocker
 import xyz.robinroy.appblock.E2e.setDeviceName
 import xyz.robinroy.appblock.E2e.setLanguages
 import xyz.robinroy.appblock.E2e.shell
+import xyz.robinroy.appblock.E2e.shot
 import xyz.robinroy.appblock.E2e.strictOn
 import xyz.robinroy.appblock.E2e.text
 import xyz.robinroy.appblock.E2e.textContains
 import xyz.robinroy.appblock.E2e.waitFor
+import xyz.robinroy.appblock.E2e.waitStill
 import xyz.robinroy.appblock.E2e.wallText
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,6 +62,7 @@ class StrictE2eTest {
         // Strict mode must never outlive a test: the next one, and Gradle's
         // uninstall after the run, would find Moly locked in.
         Strict.resetForTests(ctx)
+        Feedback.resetForTests()
         shell("dumpsys battery reset")
         device.findObject(text("Go to home screen"))?.click()
         device.pressHome()
@@ -618,5 +623,133 @@ class StrictE2eTest {
         // Closing the form leaves nothing of it behind.
         device.pressBack()
         assertTrue(device.wait(Until.gone(text("Help & feedback")), E2e.WAIT))
+    }
+
+    // ---- the last way out: a code from support ----
+
+    /** Type `code` on the unlock sheet and press Unlock. */
+    private fun tryCode(code: String) {
+        waitFor(By.clazz(EditText::class.java)).text = code
+        waitFor(text("Unlock")).click()
+    }
+
+    @Test
+    fun aCodeFromSupport_typedBehindFifteenTapsOnTheClock_endsStrictMode() {
+        freshState()
+        strictOn(Storage.WayOut.COOLDOWN, cooldownMin = 7 * 24 * 60)
+        val codes = Storage.loadStrict(ctx)
+        assertTrue("no unlock code was made", Regex("[0-9]{6}").matches(codes.unlockCode))
+        openHome()
+        waitFor(By.desc("Strict mode is on")).click()
+        waitFor(text("Want out? You'll have to wait."))
+
+        // Nothing after fourteen taps on the clock; the sheet on the fifteenth.
+        val clock = waitStill(text("cooldown")).visibleCenter
+        repeat(Storage.UNLOCK_TAPS - 1) { device.click(clock.x, clock.y) }
+        assertFalse("the sheet opened early", appears(text("Enter code"), 1_500))
+        device.click(clock.x, clock.y)
+        waitStill(text("Enter code"))
+
+        // A box to type in and nothing more: no code on screen, and no word of
+        // where one comes from (support tells whoever they let out).
+        waitFor(By.clazz(EditText::class.java))
+        assertEquals("the unlock code is on screen", null, device.findObject(textContains(codes.unlockCode)))
+        assertEquals("the sheet says where a code comes from", null, device.findObject(textContains("support")))
+        shot("unlock-1-sheet")
+
+        // Not a whole code: said so, and not counted.
+        tryCode("1234")
+        waitFor(text("The code has 6 digits."))
+        assertEquals(0, Storage.loadStrict(ctx).unlockTries)
+
+        // Wrong codes are counted down...
+        val wrong = if (codes.unlockCode == "111111") "222222" else "111111"
+        tryCode(wrong)
+        waitFor(text("That's not the code. 4 tries left."))
+        shot("unlock-2-wrong")
+        assertTrue(Storage.loadStrict(ctx).on)
+        repeat(3) { tryCode(wrong) }
+        waitFor(text("That's not the code. 1 try left."))
+
+        // ...and the fifth spends the code: the one support was sent no longer works.
+        tryCode(wrong)
+        waitFor(textContains("Too many wrong tries, so that code no longer works."))
+        shot("unlock-3-spent")
+        val fresh = Storage.loadStrict(ctx)
+        assertTrue(fresh.on)
+        assertTrue("the unlock code wasn't replaced", fresh.unlockCode != codes.unlockCode)
+        tryCode(codes.unlockCode)
+        waitFor(text("That's not the code. 4 tries left."))
+
+        // The new one, typed the way it's read out, ends strict mode.
+        tryCode(fresh.unlockCode.chunked(3).joinToString(" "))
+        waitFor(text("Strict mode is off."))
+        shot("unlock-4-off")
+        val ended = Storage.loadStrict(ctx)
+        assertFalse(ended.on)
+        assertEquals("", ended.unlockCode)
+        assertTrue("the admin wasn't let go", eventually { !Strict.adminActive(ctx) })
+    }
+
+    @Test
+    fun theUnlockSheet_isBehindThePlugPagesCircleToo_andCancelLeavesStrictModeOn() {
+        freshState()
+        shell("dumpsys battery unplug")
+        strictOn(Storage.WayOut.PLUG)
+        openHome()
+        waitFor(By.desc("Strict mode is on")).click()
+        waitFor(text("Plug in to unlock Turn off."))
+
+        // The circle has no text of its own: it's the 120dp above the chip, 20dp clear of it.
+        val chip = waitStill(text("Not plugged in")).visibleBounds
+        val middle = chip.top - (80 * ctx.resources.displayMetrics.density).toInt()
+        repeat(Storage.UNLOCK_TAPS) { device.click(chip.centerX(), middle) }
+        waitStill(text("Enter code"))
+
+        // Nobody counts to fifteen that well: the taps after the last one,
+        // which land outside the sheet, don't close it.
+        repeat(3) { device.click(chip.centerX(), middle) }
+        assertFalse("a tap too many closed the sheet", device.wait(Until.gone(text("Enter code")), 1_500))
+
+        // So it has a close button of its own...
+        waitFor(By.desc("Close")).click()
+        assertTrue(device.wait(Until.gone(text("Enter code")), E2e.WAIT))
+        assertTrue(Storage.loadStrict(ctx).on)
+        waitFor(text("Plug in to unlock Turn off."))
+
+        // ...beside Cancel. Fifteen more taps bring it back.
+        repeat(Storage.UNLOCK_TAPS) { device.click(chip.centerX(), middle) }
+        waitStill(text("Enter code"))
+        waitFor(text("Cancel")).click()
+        assertTrue(device.wait(Until.gone(text("Enter code")), E2e.WAIT))
+        assertTrue(Storage.loadStrict(ctx).on)
+        waitFor(text("Plug in to unlock Turn off."))
+    }
+
+    @Test
+    fun aSupportMessage_sentInStrictMode_carriesTheUnlockCode() {
+        freshState()
+        val posted = mutableListOf<JSONObject>()
+        Feedback.post = { body ->
+            synchronized(posted) { posted += JSONObject(body) }
+            201 to """{"id":"${JSONObject(body).getString("id")}","receivedAt":"2026-12-06T12:00:00.000Z"}"""
+        }
+        strictOn(Storage.WayOut.COOLDOWN, cooldownMin = 7 * 24 * 60)
+        val codes = Storage.loadStrict(ctx)
+
+        ctx.startActivity(Intent(ctx, SupportActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor(By.clazz(EditText::class.java).textContains("What's going wrong?")).text =
+            "I blocked my mail app and need it today."
+        // A support request needs somewhere to write back to: where the code goes.
+        waitFor(By.clazz(EditText::class.java).textContains("Your email")).text = "locked@example.com"
+        assertTrue("Send is off with a message written", eventually { waitFor(text("Send")).parent.isEnabled })
+        waitFor(text("Send")).click()
+        waitFor(text("Sent. Thank you."))
+
+        val setup = synchronized(posted) { posted.single() }.getJSONObject("diagnostics")
+        assertEquals("cooldown", setup.getString("strict"))
+        assertEquals(codes.unlockCode, setup.getString("unlock_code"))
+        // The copy the phone keeps for "Your past messages" doesn't hold the unlock code.
+        assertFalse(Storage.loadSentFeedback(ctx).toString().contains(codes.unlockCode))
     }
 }
