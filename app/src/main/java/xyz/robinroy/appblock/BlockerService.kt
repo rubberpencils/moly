@@ -112,6 +112,8 @@ class BlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Moly is set up on this phone: the usage counts start from here.
+        Telemetry.blockerStarted(this)
         // Clear leftovers from older versions (the foreground service's
         // notification, per-app warnings) and from before a restart.
         val nm = getSystemService(NotificationManager::class.java)

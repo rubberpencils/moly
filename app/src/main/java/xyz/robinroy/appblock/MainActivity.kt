@@ -777,12 +777,7 @@ class MainActivity : Activity() {
                 "what Moly does.\n\n" +
                 "Is the switch greyed out? Open Moly's App info, tap ⋮ at the top, " +
                 "choose \"Allow restricted settings\", then try again.",
-            yes = "Agree and continue", no = "Not now") {
-            // The usage counts wait for this yes: nothing is counted on a
-            // phone where Moly was never set up.
-            Telemetry.agree(this)
-            openAccessibilitySettings()
-        }
+            yes = "Agree and continue", no = "Not now", onYes = ::openAccessibilitySettings)
     }
 
     private fun openAccessibilitySettings() {

@@ -2201,8 +2201,8 @@ object Storage {
     // its numbers are final, so the server keeps one row for the phone and
     // the day, and a second try replaces it. Days that couldn't be sent
     // (no network) wait their turn, each on its own. Nothing is counted
-    // before the user has agreed to the accessibility disclosure, or with
-    // "Share usage stats" off (Telemetry).
+    // before the blocker has first started on the phone, or with "Share
+    // usage stats" off (Telemetry).
 
     /** The counts' own file ("telemetry.xml"), left out of Auto Backup: a day belongs to the phone it happened on. */
     const val TELEMETRY_PREFS = "telemetry"

@@ -199,7 +199,7 @@ object E2e {
         ctx.getSharedPreferences(Storage.FEEDBACK_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         Feedback.resetForTests()
         Feedback.post = { _ -> throw AssertionError("this test sends feedback but didn't say what the server answers") }
-        // No usage counts kept, none agreed to, and nowhere to send them.
+        // No usage counts kept and nowhere to send them (the blocker starting, below, sets Moly up).
         Telemetry.resetForTests(ctx)
         // An empty screen-time history, and no syncing by itself: tests seed what they need.
         History.autoSync = false

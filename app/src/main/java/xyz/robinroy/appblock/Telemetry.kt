@@ -11,10 +11,10 @@ import kotlin.concurrent.thread
 /**
  * The usage counts Moly sends its maker: a day's worth, once that day is
  * over (what they are, and the rules, are in Storage's "usage counts").
- * Nothing here knows an app's name. It counts only once the user has
- * agreed to the accessibility disclosure (so never on a phone where Moly
- * wasn't set up), and while "Share usage stats" is on; there is no scheduler, so a finished day goes
- * out when the blocker's hourly timer or Moly's own screen next looks.
+ * Nothing here knows an app's name. It counts only once Moly has been
+ * set up on this phone (the blocker has started here), and while "Share
+ * usage stats" is on; there is no scheduler, so a finished day goes out
+ * when the blocker's hourly timer or Moly's own screen next looks.
  */
 object Telemetry {
 
@@ -33,12 +33,19 @@ object Telemetry {
 
     private fun today() = Storage.dayOf(System.currentTimeMillis(), TimeZone.getDefault())
 
-    /** Whether the user said yes to the accessibility disclosure: Moly was set up here. */
-    fun agreed(ctx: Context): Boolean = prefs(ctx).getBoolean("agreed", false)
+    /**
+     * Whether Moly has been set up on this phone: its blocker has started
+     * here at least once. It stays so with the blocker off again, which is
+     * a thing its maker wants to hear of.
+     */
+    fun setUp(ctx: Context): Boolean = prefs(ctx).getBoolean("setUp", false)
 
-    /** The user's yes to the accessibility disclosure. */
-    fun agree(ctx: Context) {
-        prefs(ctx).edit().putBoolean("agreed", true).apply()
+    /**
+     * The blocker has started, its one caller says: the user switched it
+     * on, or Android brought it back after a restart or an update.
+     */
+    fun blockerStarted(ctx: Context) {
+        if (!setUp(ctx)) prefs(ctx).edit().putBoolean("setUp", true).apply()
     }
 
     /** "Share usage stats": on unless the user switched it off. */
@@ -49,7 +56,7 @@ object Telemetry {
         prefs(ctx).edit().putBoolean("shared", on).apply { if (!on) remove("days") }.apply()
     }
 
-    private fun active(ctx: Context) = agreed(ctx) && shared(ctx)
+    private fun active(ctx: Context) = setUp(ctx) && shared(ctx)
 
     private fun days(ctx: Context) = Storage.telemetryDaysFromJson(prefs(ctx).getString("days", null))
 
@@ -154,7 +161,7 @@ object Telemetry {
 
     // ---- for the e2e tests ----
 
-    /** Nothing counted, nothing agreed to, the switch on, and nowhere to send: as on a new install of a debug build. */
+    /** Nothing counted, not set up, the switch on, and nowhere to send: as on a new install of a debug build. */
     fun resetForTests(ctx: Context) {
         prefs(ctx).edit().clear().commit()
         post = if (BuildConfig.DEBUG) null else ::postToServer

@@ -35,8 +35,8 @@ import org.junit.runner.RunWith
 import java.util.TimeZone
 
 /**
- * The usage counts, end to end: counted only after the yes to the
- * accessibility sheet, the switch in the info sheet and what it
+ * The usage counts, end to end: counted only once the blocker has
+ * started on the phone, the switch in the info sheet and what it
  * says before it goes off, what is counted, and a finished day going to
  * the server (the tests' own stand-in: a debug build sends nowhere).
  */
@@ -65,38 +65,47 @@ class TelemetryE2eTest {
     private val fiveInTwoHours = xyz.robinroy.appblock.Rule(allowMin = 5, windowMin = 120)
 
     @Test
-    fun usageCounts_startOnlyWithTheYesToTheAccessibilitySheet() {
+    fun usageCounts_startWhenTheBlockerFirstStarts_andGoOnWithItOffAgain() {
+        // A phone where the blocker has never started: the fresh state has it running.
         freshState()
         setBlocker(false)
+        Telemetry.resetForTests(ctx)
         openHome()
 
-        // Moly has been opened, and nothing was counted: nobody agreed to anything yet.
+        // Moly has been opened, and nothing was counted: it isn't set up here yet.
         waitFor(text("Accessibility"))
-        assertFalse(Telemetry.agreed(ctx))
+        assertFalse(Telemetry.setUp(ctx))
         Telemetry.count(ctx, Count.WALLS)
         assertEquals(emptyMap<String, Map<Count, Int>>(), kept())
 
-        waitFor(text("Accessibility")).click()
-        waitFor(text("Turn on Moly in Accessibility"))
-        // Not now: still nothing.
-        waitFor(text("Not now")).click()
-        assertTrue(device.wait(Until.gone(text("Not now")), E2e.WAIT))
-        assertFalse(Telemetry.agreed(ctx))
+        // The sheet's yes isn't it either: the blocker is still off.
         waitFor(text("Accessibility")).click()
         waitFor(text("Agree and continue")).click()
         assertTrue("Accessibility settings didn't open", appears(By.pkg("com.android.settings")))
-        assertTrue(Telemetry.agreed(ctx))
+        assertFalse(Telemetry.setUp(ctx))
+
+        // The blocker starts: switched on by the user there, or brought
+        // back by Android after an update, with nothing tapped in Moly.
+        setBlocker(true)
+        assertTrue("the blocker started and Moly isn't set up", eventually { Telemetry.setUp(ctx) })
 
         // From here on a day is kept: opened once more, counted once.
         openHome()
         assertTrue("opening Moly wasn't counted", eventually { counted(Count.APP_OPENS) == 1 })
         assertEquals(setOf(day()), kept().keys)
+
+        // And with the blocker off again it still is: that a phone's
+        // blocker is off is what its maker needs to hear.
+        setBlocker(false)
+        assertTrue(Telemetry.setUp(ctx))
+        assertFalse(Telemetry.about(ctx).accessibility)
+        openHome()
+        assertTrue("opening Moly with the blocker off wasn't counted", eventually { counted(Count.APP_OPENS) == 2 })
     }
 
     @Test
     fun theInfoSheetsSwitch_hearsFromTheMakerBeforeItGoesOff_andOffForgetsWhatWasCounted() {
         freshState()
-        Telemetry.agree(ctx)
         Telemetry.count(ctx, Count.WALLS)
         openHome()
         waitFor(By.desc("About")).click()
@@ -168,7 +177,6 @@ class TelemetryE2eTest {
     fun aWall_isCountedWhenItComesUp_once_andNeverByItsAppsName() {
         freshState(mapOf(CLOCK to xyz.robinroy.appblock.Rule(allowMin = 1, windowMin = 120)))
         seedUsage(CLOCK, startAgo = 11.min, endAgo = 10.min, windowMin = 120)
-        Telemetry.agree(ctx)
 
         openApp(CLOCK)
         waitFor(textContains("Clock is blocked"))
@@ -182,7 +190,6 @@ class TelemetryE2eTest {
     @Test
     fun strictMode_startedAndEndedByACode_isCounted() {
         freshState()
-        Telemetry.agree(ctx)
         strictOn(Storage.WayOut.COOLDOWN, cooldownMin = 60)
         assertTrue(eventually { counted(Count.STRICT_STARTED) == 1 })
 
@@ -196,7 +203,6 @@ class TelemetryE2eTest {
     @Test
     fun finishedDays_goOutWhenMolyOpens_oldestFirst_andAreForgottenOnceTaken() {
         freshState(mapOf(CLOCK to fiveInTwoHours))
-        Telemetry.agree(ctx)
         Telemetry.seedForTests(ctx, mapOf(
             day(2) to mapOf(Count.WALLS to 2, Count.APP_OPENS to 1),
             day(1) to mapOf(Count.FEED_WALLS to 1)))
@@ -235,7 +241,6 @@ class TelemetryE2eTest {
     @Test
     fun aDayTheServerRefuses_isDropped_andOneThatDidntGetThrough_waits() {
         freshState()
-        Telemetry.agree(ctx)
         Telemetry.seedForTests(ctx, mapOf(
             day(3) to mapOf(Count.WALLS to 9),
             day(2) to mapOf(Count.WALLS to 2),
@@ -264,7 +269,6 @@ class TelemetryE2eTest {
     @Test
     fun withTheSwitchOff_nothingIsSent() {
         freshState()
-        Telemetry.agree(ctx)
         Telemetry.seedForTests(ctx, mapOf(day(1) to mapOf(Count.WALLS to 1)))
         Telemetry.setShared(ctx, false)
         var asked = 0

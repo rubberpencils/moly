@@ -279,9 +279,10 @@ rules in `Storage.kt`'s "usage counts", `TelemetryTest`,
 
 - **Never an app's name or package, a title, or anything read off the
   screen.** A new field is a number, a yes/no or one of a few fixed words.
-- Nothing is counted before the user's yes to the accessibility
-  disclosure, or with "Share usage stats" off. Change what is sent and
-  the privacy page and the Play Console forms change with it.
+- Nothing is counted before the blocker has first started on the phone
+  (`BlockerService` tells `Telemetry`), or with "Share usage stats" off.
+  Change what is sent and the privacy page and the Play Console forms
+  change with it.
 - Its prefs file, `telemetry` (`Storage.TELEMETRY_PREFS`), is left out of
   Auto Backup like strict mode's. Debug builds send nothing.
 
