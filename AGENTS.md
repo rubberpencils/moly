@@ -270,6 +270,21 @@ end-to-end tests in `StrictE2eTest`.
 - `E2e.strictOn()` turns it on with `dpm set-active-admin` (allowed for any
   admin); one test drives the system's real Activate page.
 
+## Usage counts
+
+Moly tells its maker a little about each day it ran (`Telemetry.kt`, the
+rules in `Storage.kt`'s "usage counts", `TelemetryTest`,
+`TelemetryE2eTest`): counts and switches, sent a day later to
+`POST /api/telemetry`, one row a phone a day in `telemetry_daily`.
+
+- **Never an app's name or package, a title, or anything read off the
+  screen.** A new field is a number, a yes/no or one of a few fixed words.
+- Nothing is counted before the user's yes to the accessibility
+  disclosure, or with "Share usage stats" off. Change what is sent and
+  the privacy page and the Play Console forms change with it.
+- Its prefs file, `telemetry` (`Storage.TELEMETRY_PREFS`), is left out of
+  Auto Backup like strict mode's. Debug builds send nothing.
+
 ## Website
 
 The pages in `web/` are served at the root of `trymoly.com`:

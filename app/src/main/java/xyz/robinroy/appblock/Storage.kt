@@ -2193,6 +2193,163 @@ object Storage {
      */
     fun feedbackRefused(status: Int): Boolean = status in 400..499
 
+    // ---- usage counts: what Moly tells its maker about a day ----
+    //
+    // Counts and switches, never which apps: how often a wall came up, how
+    // the app is set up, which version it is. The phone counts a day by
+    // its own calendar and sends it once that day is over: from then on
+    // its numbers are final, so the server keeps one row for the phone and
+    // the day, and a second try replaces it. Days that couldn't be sent
+    // (no network) wait their turn, each on its own. Nothing is counted
+    // before the user has agreed to the accessibility disclosure, or with
+    // "Share usage stats" off (Telemetry).
+
+    /** The counts' own file ("telemetry.xml"), left out of Auto Backup: a day belongs to the phone it happened on. */
+    const val TELEMETRY_PREFS = "telemetry"
+
+    /** Days kept while they can't be sent; the server takes none older (OLDEST_DAYS in server/src/telemetry.ts). */
+    const val TELEMETRY_KEEP_DAYS = 365
+
+    /** After a try that didn't get through, the next is no sooner than this. */
+    const val TELEMETRY_RETRY_MS = 60 * 60_000L
+
+    /** What is counted in a day, by the name the server reads. */
+    enum class Count(val wire: String) {
+        APP_OPENS("appOpens"),
+        WALLS("walls"),
+        FEED_WALLS("feedWalls"),
+        PASSES_USED("passesUsed"),
+        STRICT_STARTED("strictStarted"),
+        STRICT_ENDED_PLUG("strictEndedPlug"),
+        STRICT_ENDED_COOLDOWN("strictEndedCooldown"),
+        STRICT_ENDED_CODE("strictEndedCode"),
+        STRICT_ENDED_OTHER("strictEndedOther"),
+    }
+
+    /** The calendar day `ms` falls in where the phone is: "2026-12-06". */
+    fun dayOf(ms: Long, zone: java.util.TimeZone): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = zone }.format(java.util.Date(ms))
+
+    /**
+     * The kept days with `n` more of `what` on `day`; `n` 0 only marks the
+     * day as one Moly ran on, which is itself worth a report. Only the
+     * newest TELEMETRY_KEEP_DAYS are kept.
+     */
+    fun counted(days: Map<String, Map<Count, Int>>, day: String, what: Count? = null, n: Int = 1): Map<String, Map<Count, Int>> {
+        val counts = days[day].orEmpty()
+        val now = if (what == null || n <= 0) counts else counts + (what to (counts[what] ?: 0) + n)
+        return (days + (day to now)).toSortedMap().entries.toList().takeLast(TELEMETRY_KEEP_DAYS)
+            .associate { it.key to it.value }
+    }
+
+    /** The kept days that are over (before `today`), oldest first: the ones to send. */
+    fun finishedDays(days: Set<String>, today: String): List<String> = days.filter { it < today }.sorted()
+
+    /**
+     * Whether to try sending now: a finished day is waiting, and the last
+     * try was long enough ago (or "later" than now: the clock went back).
+     */
+    fun telemetryDue(days: Set<String>, today: String, lastTry: Long, now: Long): Boolean =
+        finishedDays(days, today).isNotEmpty() && (now - lastTry >= TELEMETRY_RETRY_MS || lastTry > now)
+
+    /** What became of a day that was sent. */
+    enum class TelemetrySent { TAKEN, REFUSED, LATER }
+
+    /**
+     * The server's answer, read: a 2xx and the day is its; a 400 and it
+     * never will be (a date the server won't have: a clock that was wrong),
+     * so the day is dropped either way. Anything else (no network, the
+     * server having a bad moment) and the day waits.
+     */
+    fun telemetrySent(status: Int): TelemetrySent = when (status) {
+        in 200..299 -> TelemetrySent.TAKEN
+        400 -> TelemetrySent.REFUSED
+        else -> TelemetrySent.LATER
+    }
+
+    /** "play" from the Play Store, "other" from anywhere else (a downloaded APK, adb). */
+    fun installSource(installer: String?): String = if (installer == "com.android.vending") "play" else "other"
+
+    /** The walls that just came up: on an app that had none, or of another kind than it had. Strict mode's aren't counted. */
+    fun wallsToCount(before: Map<String, WallKind>, now: Map<String, WallKind>): List<Count> =
+        now.filter { (pkg, kind) -> before[pkg] != kind }.values.mapNotNull {
+            when (it) {
+                WallKind.SPENT -> Count.WALLS
+                WallKind.FEED -> Count.FEED_WALLS
+                WallKind.STRICT -> null
+            }
+        }
+
+    /** What Moly says about itself with a day's counts, as it is when they're sent. */
+    data class TelemetryAbout(
+        val installDay: String,
+        val appVersion: String,
+        val appBuild: Long,
+        val androidSdk: Int,
+        val deviceMaker: String,
+        val deviceModel: String,
+        /** "play" or "other" (installSource). */
+        val installSource: String,
+        val accessibility: Boolean,
+        val batteryExempt: Boolean,
+        val usageAccess: Boolean,
+        val notifications: Boolean,
+        /** How many apps have a limit: never which. */
+        val limitedApps: Int,
+        val shortsBlock: Boolean,
+        val reelsBlock: Boolean,
+        /** "off", "plug" or "cooldown". */
+        val strict: String,
+        val strictPass: Boolean,
+    )
+
+    /** Strict mode in a word, for a report: its way out while it's on, else "off". */
+    fun strictWord(s: Strict): String = if (s.on) s.wayOut.name.lowercase() else "off"
+
+    /** The body of POST /api/telemetry: the names the server reads (server/src/telemetry.ts). Every count is there, 0 included. */
+    fun telemetryBody(senderId: String, day: String, counts: Map<Count, Int>, about: TelemetryAbout): String =
+        JSONObject().apply {
+            put("senderId", senderId)
+            put("day", day)
+            put("installDay", about.installDay)
+            put("appVersion", about.appVersion)
+            put("appBuild", about.appBuild)
+            put("androidSdk", about.androidSdk)
+            put("deviceMaker", about.deviceMaker)
+            put("deviceModel", about.deviceModel)
+            put("installSource", about.installSource)
+            put("accessibility", about.accessibility)
+            put("batteryExempt", about.batteryExempt)
+            put("usageAccess", about.usageAccess)
+            put("notifications", about.notifications)
+            put("limitedApps", about.limitedApps)
+            put("shortsBlock", about.shortsBlock)
+            put("reelsBlock", about.reelsBlock)
+            put("strict", about.strict)
+            put("strictPass", about.strictPass)
+            for (c in Count.entries) put(c.wire, counts[c] ?: 0)
+        }.toString()
+
+    // The kept days, as they're stored: {"2026-12-06": {"walls": 12, "appOpens": 3}, "2026-12-07": {}}.
+
+    fun telemetryDaysToJson(days: Map<String, Map<Count, Int>>): String = JSONObject().apply {
+        for ((day, counts) in days) put(day, JSONObject().apply { for ((c, n) in counts) put(c.wire, n) })
+    }.toString()
+
+    /** The kept days from their JSON; none when there's none or it's unreadable. A count this build doesn't know is left out. */
+    fun telemetryDaysFromJson(json: String?): Map<String, Map<Count, Int>> = try {
+        val o = JSONObject(json!!)
+        o.keys().asSequence().filter { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) }.associateWith { day ->
+            val counts = o.getJSONObject(day)
+            Count.entries.filter { counts.has(it.wire) }.associateWith { counts.getInt(it.wire) }
+        }
+    } catch (e: Exception) { emptyMap() }
+
+    /** What "Share usage stats" says before it's switched off. */
+    const val TELEMETRY_NOTE = "I'm Robin, an indie dev building Moly. Moly sends a few counts once a day, " +
+        "like how often a block came up and which version you're on, so I can fix and improve it. " +
+        "Never which apps you use, what's on your screen or anything you type."
+
     // Who is writing and since when, in its own small file ("identity.xml"),
     // read at every start; the past feedback, which can be megabytes, in
     // another ("feedback.xml"), read only when the form opens. Both go into

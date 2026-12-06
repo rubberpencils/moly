@@ -33,6 +33,7 @@ class BackupRulesTest {
     private fun excludes(e: Element) = e.all("exclude").map { it.getAttribute("domain") to it.getAttribute("path") }
 
     private val leftOut = listOf("sharedpref" to "${Storage.STRICT_PREFS}.xml", "sharedpref" to "${Storage.CLOCK_PREFS}.xml",
+        "sharedpref" to "${Storage.TELEMETRY_PREFS}.xml",
         "database" to Storage.HISTORY_DB, "database" to "${Storage.HISTORY_DB}-journal")
 
     @Test

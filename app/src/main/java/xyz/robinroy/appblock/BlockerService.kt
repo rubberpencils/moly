@@ -140,6 +140,9 @@ class BlockerService : AccessibilityService() {
     private val historySync: Runnable = object : Runnable {
         override fun run() {
             History.syncIfDue(this@BlockerService, History.SERVICE_SYNC_MS)
+            // The usage counts ride the same timer: today is a day Moly
+            // ran, and a finished day goes to the server (Telemetry).
+            Telemetry.alive(this@BlockerService)
             handler.postDelayed(this, History.SERVICE_SYNC_MS)
         }
     }
@@ -230,6 +233,9 @@ class BlockerService : AccessibilityService() {
         Storage.usedMsInWindow(this, pkg, rule.windowMin) >= rule.allowMin * 60_000L
 
     /** Walls over the spent apps on screen (and blocked feeds), sessions and countdowns for the other limited ones. */
+    /** The walls up at the last look, for counting the ones that are new (Storage.wallsToCount). */
+    private var countedKinds: Map<String, Storage.WallKind> = emptyMap()
+
     private fun enforce(windows: List<Storage.ScreenWindow>, screen: Point) {
         val now = System.currentTimeMillis()
         var strict = Storage.loadStrict(this)
@@ -265,6 +271,12 @@ class BlockerService : AccessibilityService() {
         watchContent(feedApps + guardedOnScreen)
         val kinds = if (pass) Storage.wallKinds(emptySet(), emptySet(), strictWalled)
             else Storage.wallKinds(plan.walled, feedsShowing, strictWalled)
+        // Counted for the day's usage counts: a wall that just came up, not
+        // one redrawn. After the walls are decided, and never in their way.
+        try {
+            Storage.wallsToCount(countedKinds, kinds).forEach { Telemetry.count(this, it) }
+        } catch (e: Exception) { Log.w(TAG, "wall count failed", e) }
+        countedKinds = kinds
         for (pkg in walls.keys.toList()) if (stepAside || pkg !in kinds) hideWall(pkg)
         val pip = Storage.pipApps(windows)
         if (!stepAside) for ((pkg, kind) in kinds) {

@@ -154,7 +154,9 @@ class FeedbackE2eTest {
         // Back to the thanks, and Done leaves the form for About.
         device.pressBack()
         waitFor(text("Done")).click()
-        assertTrue(appears(text("Permissions")))
+        // About again, where it was left: at its foot, by the button that opened the form.
+        assertTrue(appears(text("Help & feedback")))
+        assertTrue(appears(text("Share usage stats")))
     }
 
     @Test

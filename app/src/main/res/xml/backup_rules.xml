@@ -11,6 +11,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="strict.xml" />
     <exclude domain="sharedpref" path="clock.xml" />
+    <exclude domain="sharedpref" path="telemetry.xml" />
     <exclude domain="database" path="history.db" />
     <exclude domain="database" path="history.db-journal" />
 </full-backup-content>

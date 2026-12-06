@@ -147,6 +147,7 @@ object Strict {
             passStarted = 0, passInUse = 0, passUses = emptyList(),
             unlockCode = "", unlockTries = 0), random))
         Log.i(TAG, "on: ${s.wayOut}, cooldown ${s.cooldownMin} min, pass ${s.pass}")
+        Telemetry.count(ctx, Storage.Count.STRICT_STARTED)
         changed(ctx)
     }
 
@@ -221,12 +222,20 @@ object Strict {
      * looking at Moly).
      */
     fun end(ctx: Context, why: Ending): Storage.Strict {
-        val s = Storage.strictEnded(Storage.loadStrict(ctx))
+        val before = Storage.loadStrict(ctx)
+        val wasOn = before.on
+        val s = Storage.strictEnded(before)
         Storage.saveStrict(ctx, s)
         nm(ctx).cancel(NOTIF_COOLDOWN)
         nm(ctx).cancel(NOTIF_PASS)
         releaseAdmin(ctx)
         Log.i(TAG, "off: $why")
+        if (wasOn) Telemetry.count(ctx, when (why) {
+            Ending.PLUGGED_IN -> Storage.Count.STRICT_ENDED_PLUG
+            Ending.COOLDOWN -> Storage.Count.STRICT_ENDED_COOLDOWN
+            Ending.CODE -> Storage.Count.STRICT_ENDED_CODE
+            Ending.ADMIN_OFF, Ending.ADB -> Storage.Count.STRICT_ENDED_OTHER
+        })
         when (why) {
             Ending.ADMIN_OFF -> notifyOnce(ctx, "Strict mode ended", "Moly's device admin was switched off.")
             else -> {}
@@ -280,6 +289,7 @@ object Strict {
         val started = Storage.startPass(s, System.currentTimeMillis())
         if (started == s) return
         Storage.saveStrict(ctx, started)
+        Telemetry.count(ctx, Storage.Count.PASSES_USED)
         notifyPass(ctx, started)
         changed(ctx)
     }
