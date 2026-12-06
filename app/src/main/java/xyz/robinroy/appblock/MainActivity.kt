@@ -589,15 +589,18 @@ class MainActivity : Activity() {
             setOnClickListener { sheet.push(page()) }
             Ui.press(this, 0.98f)
         }
-        val links = Ui.muted(this, "", 13f).apply {
+        /** A centred line of small print at the foot, its links live. */
+        fun smallPrint(html: String) = Ui.muted(this, "", 13f).apply {
             gravity = Gravity.CENTER
-            text = Html.fromHtml(
-                "<a href=\"https://github.com/rubberpencils/moly\">Open source</a> under MIT. " +
-                    "Made by <a href=\"https://x.com/_RobinRoy\">robin</a>.",
-                Html.FROM_HTML_MODE_LEGACY)
+            text = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
             movementMethod = LinkMovementMethod.getInstance()
             setLinkTextColor(getColor(R.color.ink))
         }
+        // A line of its own, so the link is where a tap on the line lands.
+        val community = smallPrint("Join our <a href=\"https://discord.gg/4Mm77Mkytw\">Discord server</a>.")
+        val links = smallPrint(
+            "<a href=\"https://github.com/rubberpencils/moly\">Open source</a> under MIT. " +
+                "Made by <a href=\"https://x.com/_RobinRoy\">robin</a>.")
 
         val first = sheet.page {
             // Name and mark, side by side: small, so the page is for the content.
@@ -653,6 +656,7 @@ class MainActivity : Activity() {
             addView(Ui.secondaryButton(context, FeedbackPages.TITLE) {
                 sheet.push(FeedbackPages.form(this@MainActivity, sheet))
             }, Ui.lp(Ui.WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Ui.dp(context, 16) })
+            addView(community, Ui.lp().apply { bottomMargin = Ui.dp(context, 6) })
             addView(links)
         }
         sheet.show(first)
