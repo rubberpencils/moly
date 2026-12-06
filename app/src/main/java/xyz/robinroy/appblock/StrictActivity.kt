@@ -9,8 +9,10 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,7 +24,9 @@ import android.widget.TextView
  * itself (the Turn off button that only works plugged in, or the cooldown
  * to start and cancel, after which Turn off works), and the emergency pass,
  * if there is one. The page
- * follows strict mode as it changes, ticking every second.
+ * follows strict mode as it changes, ticking every second. While it's on,
+ * the big circle is also a door nobody is shown: Storage.UNLOCK_TAPS taps
+ * on it open the sheet for a code from support, the last way out.
  */
 class StrictActivity : Activity() {
 
@@ -35,6 +39,8 @@ class StrictActivity : Activity() {
     /** Keeps the pass's button and its refill line current; set by passButton. */
     private var passUpdate: () -> Unit = {}
     private var wasOn = false
+    /** Taps on the big circle so far (hiddenDoor). */
+    private var doorTaps = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -364,10 +370,70 @@ class StrictActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(Ui.dp(context, 4), Ui.dp(context, 16), Ui.dp(context, 4), Ui.dp(context, 24))
+        if (phase != Phase.ENDED) hiddenDoor(top)
         addView(top, LinearLayout.LayoutParams(Ui.dp(context, sizeDp), Ui.dp(context, sizeDp)))
         addView(chip, Ui.lp(Ui.WRAP).apply { topMargin = Ui.dp(context, 20) })
         addView(title, Ui.lp().apply { topMargin = Ui.dp(context, 16) })
         addView(body, Ui.lp().apply { topMargin = Ui.dp(context, 12) })
+    }
+
+    // ------------------------------------------------------ the unlock code
+
+    /**
+     * The big circle, tapped Storage.UNLOCK_TAPS times, opens the unlock
+     * sheet. Nothing on the page says so: support tells whoever needs it.
+     */
+    private fun hiddenDoor(circle: View) {
+        circle.isSoundEffectsEnabled = false
+        circle.setOnClickListener {
+            if (++doorTaps >= Storage.UNLOCK_TAPS) {
+                doorTaps = 0
+                unlockSheet()
+            }
+        }
+    }
+
+    /**
+     * Where a code from support is typed. It shows the support code to
+     * quote; the unlock code itself is never on screen (Storage.tryUnlock).
+     */
+    private fun unlockSheet() {
+        val s = Strict.check(this)
+        if (!s.on) return
+        val sheet = Sheet(this)
+        val field = EditText(this).apply {
+            hint = "6-digit code"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setHintTextColor(getColor(R.color.muted))
+            setTextColor(getColor(R.color.ink))
+            textSize = 20f
+            typeface = Ui.sans(context)
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            background = Ui.shape(context, R.color.canvas, 18f, R.color.line)
+            setPadding(Ui.dp(context, 16), Ui.dp(context, 14), Ui.dp(context, 16), Ui.dp(context, 14))
+        }
+        val note = Ui.muted(this, "", 14f).apply {
+            setTextColor(getColor(R.color.warn))
+            visibility = View.GONE
+        }
+        sheet.header("Unlock code", "Locked out of something you need right now? Send a support message from " +
+            "Help & feedback, and we'll reply with a code that turns strict mode off.")
+        sheet.message("Your support code: ${Storage.fmtCode(s.supportCode)}")
+        sheet.add(field)
+        sheet.add(note, 10)
+        sheet.actions(sheet.secondary("Cancel"), sheet.primary("Unlock") {
+            val t = Strict.tryUnlock(this, field.text.toString())
+            if (t.outcome == Storage.UnlockOutcome.UNLOCKED) {
+                sheet.dismiss()
+                tick.run()
+            } else {
+                note.text = Storage.unlockNote(t)
+                note.visibility = View.VISIBLE
+                if (t.outcome != Storage.UnlockOutcome.INCOMPLETE) field.setText("")
+            }
+        })
+        sheet.show()
     }
 
     private fun setChip(chip: TextView, text: String, bg: Int, fg: Int) {

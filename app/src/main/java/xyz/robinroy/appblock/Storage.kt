@@ -673,8 +673,8 @@ object Storage {
     // While it's on, Moly is a device admin (so Android refuses to
     // uninstall it), the blocker walls the system's pages that could switch
     // it off, and the rules can only get stricter. It ends only through the
-    // way out chosen when it went on, safe mode (Moly finds its admin
-    // switched off), or adb.
+    // way out chosen when it went on, a code from support (tryUnlock), safe
+    // mode (Moly finds its admin switched off), or adb.
 
     /** How strict mode is turned off: only while the phone is plugged in, or after a cooldown. */
     enum class WayOut { PLUG, COOLDOWN }
@@ -687,7 +687,9 @@ object Storage {
      * no cooldown counting or no pass open; `passUses` is the pass's own
      * usage log, like an app's. An open pass only counts while a blocked app
      * is on screen: `passInUse` is when one came on screen (the time since
-     * not logged yet), 0 while none is.
+     * not logged yet), 0 while none is. `supportCode`, `unlockCode` and
+     * `unlockTries` are the last way out, a code from support (withCodes):
+     * empty and 0 while strict mode is off.
      */
     data class Strict(
         val on: Boolean = false,
@@ -699,6 +701,9 @@ object Storage {
         val passUses: List<Pair<Long, Long>> = emptyList(),
         val passStarted: Long = 0,
         val passInUse: Long = 0,
+        val supportCode: String = "",
+        val unlockCode: String = "",
+        val unlockTries: Int = 0,
     )
 
     /** The cooldown's one-tap lengths, in minutes. */
@@ -885,9 +890,100 @@ object Storage {
      */
     fun passAfterRestart(s: Strict): Strict = if (s.passInUse != 0L) s.copy(passInUse = 0) else s
 
-    /** Strict mode over: the choices kept for next time, everything running dropped. */
+    /** Strict mode over: the choices kept for next time, everything running dropped, its codes with it. */
     fun strictEnded(s: Strict) =
-        s.copy(on = false, pending = false, cooldownEnds = 0, passStarted = 0, passInUse = 0, passUses = emptyList())
+        s.copy(on = false, pending = false, cooldownEnds = 0, passStarted = 0, passInUse = 0, passUses = emptyList(),
+            supportCode = "", unlockCode = "", unlockTries = 0)
+
+    // ---- strict mode's last way out: a code from support ----
+    //
+    // For someone locked out of something they need now, with a long
+    // cooldown ahead of them. While strict mode is on, the phone holds two
+    // random 6-digit codes of its own making: the support code, which the
+    // user can read out, and the unlock code, which no screen shows. Both
+    // go with a message sent from Help & feedback (strictSetup), so support
+    // can find that message and send the unlock code back to whoever they
+    // decide to let out. Typed on the unlock sheet (StrictActivity, behind
+    // UNLOCK_TAPS taps on the big circle), it ends strict mode. The codes
+    // last as long as strict mode does: the next time it's on, new ones.
+
+    /** Taps on the strict page's big circle that open the unlock sheet. */
+    const val UNLOCK_TAPS = 15
+
+    /** Wrong codes in a row before the unlock code is thrown away for a new one. */
+    const val UNLOCK_TRIES = 5
+
+    /** Six random digits, zeros in front kept: "004219". */
+    fun newCode(random: java.util.Random): String = random.nextInt(1_000_000).toString().padStart(6, '0')
+
+    /**
+     * Strict mode with its codes: made when it's on without them (it just
+     * went on, or has been on since before the build that brought them),
+     * left alone when it has them or is off.
+     */
+    fun withCodes(s: Strict, random: java.util.Random): Strict =
+        if (!s.on || (s.supportCode.isNotEmpty() && s.unlockCode.isNotEmpty())) s
+        else s.copy(
+            supportCode = s.supportCode.ifEmpty { newCode(random) },
+            unlockCode = s.unlockCode.ifEmpty { newCode(random) },
+            unlockTries = 0)
+
+    /** A code as it's shown and read out, in two halves: "483 921" (a no-break space). */
+    fun fmtCode(code: String): String = code.chunked(3).joinToString("\u00A0")
+
+    /** The digits of what was typed, in plain 0-9: "207 664" is 207664. */
+    fun codeDigits(typed: String): String =
+        typed.mapNotNull { c -> Character.digit(c, 10).takeIf { it >= 0 }?.let { '0' + it } }.joinToString("")
+
+    enum class UnlockOutcome { UNLOCKED, WRONG, SPENT, INCOMPLETE }
+
+    /** How a typed code went, and strict mode after it (the caller ends it on UNLOCKED). */
+    data class UnlockTry(val outcome: UnlockOutcome, val state: Strict)
+
+    /**
+     * `typed` tried as the unlock code. Anything but six digits isn't a
+     * try. A wrong code is counted, and the UNLOCK_TRIES-th in a row spends
+     * the unlock code: a new one replaces it, which support only learns
+     * from the next message, so the codes can't be guessed through.
+     */
+    fun tryUnlock(s: Strict, typed: String, random: java.util.Random): UnlockTry {
+        val digits = codeDigits(typed)
+        return when {
+            !s.on || s.unlockCode.isEmpty() || digits.length != 6 -> UnlockTry(UnlockOutcome.INCOMPLETE, s)
+            digits == s.unlockCode -> UnlockTry(UnlockOutcome.UNLOCKED, s)
+            s.unlockTries + 1 >= UNLOCK_TRIES ->
+                UnlockTry(UnlockOutcome.SPENT, s.copy(unlockCode = newCode(random), unlockTries = 0))
+            else -> UnlockTry(UnlockOutcome.WRONG, s.copy(unlockTries = s.unlockTries + 1))
+        }
+    }
+
+    /** What the unlock sheet says after a try that didn't unlock; null after one that did. */
+    fun unlockNote(t: UnlockTry): String? = when (t.outcome) {
+        UnlockOutcome.UNLOCKED -> null
+        UnlockOutcome.INCOMPLETE -> "The code has 6 digits."
+        UnlockOutcome.WRONG -> (UNLOCK_TRIES - t.state.unlockTries).let { left ->
+            "That's not the code. $left ${if (left == 1) "try" else "tries"} left."
+        }
+        UnlockOutcome.SPENT -> "Too many wrong tries, so that code no longer works. " +
+            "Send a new support message to get another."
+    }
+
+    /**
+     * What a message to support says about strict mode: which way out it's
+     * on with, and its two codes while it's on.
+     */
+    fun strictSetup(s: Strict): Map<String, Any> = linkedMapOf<String, Any>(
+        "strict" to when {
+            s.on -> s.wayOut.name.lowercase()
+            s.pending -> "pending"
+            else -> "off"
+        }
+    ).apply {
+        if (s.on && s.supportCode.isNotEmpty() && s.unlockCode.isNotEmpty()) {
+            put("support_code", s.supportCode)
+            put("unlock_code", s.unlockCode)
+        }
+    }
 
     /**
      * Whether a system screen names the app (any of its texts holds `label`,
@@ -1879,7 +1975,10 @@ object Storage {
     //
     //   {"on": true, "pending": false, "wayOut": "cooldown", "cooldownMin": 15,
     //    "pass": {"allow": 5, "window": 1440}, "cooldownEnds": 0,
-    //    "passUses": [[startMs, endMs], ...], "passStarted": 0, "passInUse": 0}
+    //    "passUses": [[startMs, endMs], ...], "passStarted": 0, "passInUse": 0,
+    //    "supportCode": "483921", "unlockCode": "207664", "unlockTries": 0}
+    //
+    // The codes came after 2.8.0, and are there only while it's on (withCodes).
     //
     // (Up to 2.4.0 it held a "clock" anchor of its own too, now the app's one: CLOCK_PREFS.)
 
@@ -1893,6 +1992,9 @@ object Storage {
         put("passUses", JSONArray().apply { for ((a, b) in s.passUses) put(JSONArray().put(a).put(b)) })
         put("passStarted", s.passStarted)
         put("passInUse", s.passInUse)
+        if (s.supportCode.isNotEmpty()) put("supportCode", s.supportCode)
+        if (s.unlockCode.isNotEmpty()) put("unlockCode", s.unlockCode)
+        if (s.unlockTries != 0) put("unlockTries", s.unlockTries)
     }.toString()
 
     /** Strict mode from its JSON; off (the default) when there's none or it's unreadable. */
@@ -1908,7 +2010,10 @@ object Storage {
             cooldownEnds = o.optLong("cooldownEnds"),
             passUses = (0 until uses.length()).map { uses.getJSONArray(it).let { iv -> iv.getLong(0) to iv.getLong(1) } },
             passStarted = o.optLong("passStarted"),
-            passInUse = o.optLong("passInUse"))
+            passInUse = o.optLong("passInUse"),
+            supportCode = o.optString("supportCode"),
+            unlockCode = o.optString("unlockCode"),
+            unlockTries = o.optInt("unlockTries"))
     } catch (e: Exception) { Strict() }
 
     /** The file name Auto Backup is told to leave out ("strict.xml" on disk). */
