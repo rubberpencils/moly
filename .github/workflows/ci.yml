@@ -52,6 +52,11 @@ jobs:
   # 25 minutes one emulator takes, so four finish in about 11. A test
   # doesn't know which others it runs beside: each starts from
   # E2e.freshState().
+  #
+  # main's ruleset requires every shard by its name (`e2e-android-14 (1/4)`
+  # to `e2e-android-16 (4/4)`). Change the number of shards, or these
+  # names, and the ruleset has to change in the same breath: a required
+  # check that no job reports keeps every pull request waiting.
   e2e-14:
     name: e2e-android-14 (${{ matrix.shard }}/${{ strategy.job-total }})
     strategy:
@@ -138,30 +143,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps: *e2e-steps
-
-  # The two checks main requires, under the names they have always had:
-  # `e2e-android-14` passes when every shard of Android 14 did, and the same
-  # for 16. `always()`: when a shard fails this still runs, and fails. Left
-  # to the default it would be skipped, and a skipped check counts as passed.
-  e2e:
-    name: ${{ matrix.name }}
-    needs: [e2e-14, e2e-16]
-    if: always()
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: e2e-android-14, shards: e2e-14 }
-          - { name: e2e-android-16, shards: e2e-16 }
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Every shard passed
-        env:
-          SHARDS: ${{ needs[matrix.shards].result }}
-        run: |
-          echo "The shards of ${{ matrix.name }}: $SHARDS"
-          test "$SHARDS" = success
 
   # The server behind trymoly.com (server/): lint, typecheck, and its tests,
   # which run the Worker in workerd and start the real local server

@@ -112,7 +112,7 @@ don't wait to be asked; check with `git config core.hooksPath`):
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on every pull
 request (a branch gets CI once its PR is open; open a draft PR early).
-These four checks must pass before a PR merges:
+All of these must pass before a PR merges:
 
 - `app-unit-tests`: the app's unit tests, and a compile.
 - `e2e-android-14`, `e2e-android-16`: the suite above on fresh emulators,
@@ -120,8 +120,9 @@ These four checks must pass before a PR merges:
   the version the app targets, with the server running beside them for the
   full-stack tests. It installs `fixture/`, a stand-in app with
   YouTube's and Instagram's player view ids, for the Shorts and Reels tests.
-  Each is split over four emulators that run a quarter of the tests each
-  (`e2e-android-14 (1/4)` and so on); the check passes when all four did.
+  Each is split over four emulators that run a quarter of the tests each:
+  eight jobs, `e2e-android-14 (1/4)` to `e2e-android-16 (4/4)`, every one
+  of them required.
 - `server-checks`: `pnpm check` in `server/`.
 
 Check a push with `gh run list`. A failing e2e shard uploads an
