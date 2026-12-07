@@ -111,8 +111,8 @@ don't wait to be asked; check with `git config core.hooksPath`):
    red CI.
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on every pull
-request (a branch gets CI once its PR is open; open a draft PR early). All
-four jobs must pass before a PR merges:
+request (a branch gets CI once its PR is open; open a draft PR early).
+These four checks must pass before a PR merges:
 
 - `app-unit-tests`: the app's unit tests, and a compile.
 - `e2e-android-14`, `e2e-android-16`: the suite above on fresh emulators,
@@ -120,11 +120,13 @@ four jobs must pass before a PR merges:
   the version the app targets, with the server running beside them for the
   full-stack tests. It installs `fixture/`, a stand-in app with
   YouTube's and Instagram's player view ids, for the Shorts and Reels tests.
+  Each is split over four emulators that run a quarter of the tests each
+  (`e2e-android-14 (1/4)` and so on); the check passes when all four did.
 - `server-checks`: `pnpm check` in `server/`.
 
-Check a push with `gh run list`. A failing e2e run uploads an
-`e2e-report-api-<level>` artifact: the HTML report, plus a screenshot and
-the device log for each failed test.
+Check a push with `gh run list`. A failing e2e shard uploads an
+`e2e-report-api-<level>-shard-<n>` artifact: the HTML report, plus a
+screenshot and the device log for each failed test.
 
 Build:
 
