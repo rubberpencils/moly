@@ -201,8 +201,6 @@ class ScreenTimeWidget : AppWidgetProvider() {
             return RemoteViews(app.packageName, R.layout.widget_screen_time).apply {
                 setViewPadding(R.id.widget_root, Ui.dp(app, side), Ui.dp(app, edge), Ui.dp(app, side), Ui.dp(app, edge))
                 setImageViewBitmap(R.id.widget_picture, draw(app, face, widthDp - 2 * side, heightDp - 2 * edge))
-                setInt(R.id.widget_root, "setBackgroundResource",
-                    if (tooOld) R.drawable.widget_background_update else R.drawable.widget_background)
                 setContentDescription(R.id.widget_root,
                     if (tooOld) "${Storage.UPDATE_TITLE}. ${Storage.UPDATE_NOTE}"
                     else if (t == null) app.getString(R.string.widget_ask) else Storage.widgetSummary(t.totalMs, t.limitedMs, t.anyLimited))
@@ -268,16 +266,16 @@ class ScreenTimeWidget : AppWidgetProvider() {
             return column
         }
 
-        /** The widget of a build that's too old: its card in ink, and the words. */
+        /** The widget of a build that's too old: the same card, light or dark with the phone, and the words. */
         private fun updateFace(app: Context, look: Storage.WidgetLook): View = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.txt(app, Storage.UPDATE_TITLE, Storage.WIDGET_TOTAL_SP, R.color.on_ink, tracking = -0.02f,
+            addView(Ui.txt(app, Storage.UPDATE_TITLE, Storage.WIDGET_TOTAL_SP, tracking = -0.02f,
                 lineSpacing = 1f, editorial = true).apply {
                 maxLines = 1
                 tag = FIT
             }, Ui.lp())
-            if (!look.compact) addView(Ui.txt(app, "${Storage.UPDATE_NOTE} Tap to update.", 13f, R.color.on_ink),
+            if (!look.compact) addView(Ui.txt(app, "${Storage.UPDATE_NOTE} Tap to update.", 13f, R.color.muted),
                 Ui.lp().apply { topMargin = Ui.dp(app, 6) })
         }
 
