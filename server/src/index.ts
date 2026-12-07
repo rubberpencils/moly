@@ -47,10 +47,63 @@ async function bodyUpTo(request: Request, max: number): Promise<string | null> {
   return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
 }
 
+/**
+ * Mails the maintainer about a saved message, and marks it as mailed. It
+ * runs after the app has its answer, with no one left to tell: a failure is
+ * logged, never thrown.
+ */
+async function mailFeedback(env: Env, row: StoredFeedback): Promise<void> {
+  if (!env.FEEDBACK_TO) {
+    console.warn(
+      JSON.stringify({
+        event: "feedback_mail_skipped",
+        id: row.id,
+        reason: "FEEDBACK_TO is not set",
+      }),
+    );
+    return;
+  }
+  try {
+    const mail = feedbackMail(row, env.FEEDBACK_TO, {
+      fromSender:
+        row.senderId === null ? 0 : await countFromSender(env.DB, row.senderId),
+      unmailed: await countUnmailed(env.DB, row.id),
+    });
+    try {
+      await sendEmail(env.EMAIL, mail);
+    } catch (error) {
+      // The reply address is the one header a sender chooses, and the
+      // likeliest thing to be refused. It is in the text too: without it
+      // the maintainer still hears.
+      if (!mail.replyTo) throw error;
+      console.warn(
+        JSON.stringify({
+          event: "feedback_mail_retried_without_reply_to",
+          id: row.id,
+          error: String(error),
+        }),
+      );
+      await sendEmail(env.EMAIL, { ...mail, replyTo: undefined });
+    }
+    await markEmailed(env.DB, row.id);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "feedback_mail_failed",
+        id: row.id,
+        error: String(error),
+      }),
+    );
+  }
+}
+
 // Feedback from the app's info sheet: saved, then mailed to the maintainer.
-// The message is safe once it is saved, so a mail that fails doesn't fail
-// the request: the row stays, with `emailed` still 0, and the next mail
-// that does go out says how many didn't.
+// The app is answered as soon as the message is saved: it is safe then, and
+// sending a mail takes seconds, which the person who wrote it would spend
+// watching "Sending…". The mail goes out after the answer (`waitUntil` keeps
+// the Worker running for it). One that fails changes nothing for the app:
+// the row stays, with `emailed` still 0, and the next mail that does go out
+// says how many didn't.
 app.post("/api/feedback", async (c) => {
   if (
     !c.req.header("content-type")?.toLowerCase().startsWith("application/json")
@@ -76,57 +129,12 @@ app.post("/api/feedback", async (c) => {
     receivedAt: new Date(now).toISOString(),
     country: country && /^[A-Z]{2}$/.test(country) ? country : null,
   };
-  // Already here: the app is trying again after an answer that was lost on
-  // the way. It has been saved and mailed (or not) once; say so again.
-  if (!(await saveFeedback(c.env.DB, row))) {
-    return c.json({ id: row.id, receivedAt: row.receivedAt }, 201);
+  // Not saved means already here: the app is trying again after an answer
+  // that was lost on the way. It has been saved and mailed (or not) once;
+  // it is answered the same again, and not mailed twice.
+  if (await saveFeedback(c.env.DB, row)) {
+    c.executionCtx.waitUntil(mailFeedback(c.env, row));
   }
-
-  if (c.env.FEEDBACK_TO) {
-    try {
-      const mail = feedbackMail(row, c.env.FEEDBACK_TO, {
-        fromSender:
-          row.senderId === null
-            ? 0
-            : await countFromSender(c.env.DB, row.senderId),
-        unmailed: await countUnmailed(c.env.DB, row.id),
-      });
-      try {
-        await sendEmail(c.env.EMAIL, mail);
-      } catch (error) {
-        // The reply address is the one header a sender chooses, and the
-        // likeliest thing to be refused. It is in the text too: without it
-        // the maintainer still hears.
-        if (!mail.replyTo) throw error;
-        console.warn(
-          JSON.stringify({
-            event: "feedback_mail_retried_without_reply_to",
-            id: row.id,
-            error: String(error),
-          }),
-        );
-        await sendEmail(c.env.EMAIL, { ...mail, replyTo: undefined });
-      }
-      await markEmailed(c.env.DB, row.id);
-    } catch (error) {
-      console.error(
-        JSON.stringify({
-          event: "feedback_mail_failed",
-          id: row.id,
-          error: String(error),
-        }),
-      );
-    }
-  } else {
-    console.warn(
-      JSON.stringify({
-        event: "feedback_mail_skipped",
-        id: row.id,
-        reason: "FEEDBACK_TO is not set",
-      }),
-    );
-  }
-
   return c.json({ id: row.id, receivedAt: row.receivedAt }, 201);
 });
 

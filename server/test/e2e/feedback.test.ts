@@ -92,8 +92,14 @@ describe("feedback sent to the local server", () => {
       sender_id: full.senderId,
       app_version: "2.7.0",
       device: "OnePlus CPH2401",
-      emailed: 1,
     });
+
+    // The mail follows the answer: the row says so once it went.
+    await eventually(() =>
+      query(`SELECT emailed FROM feedback WHERE id = '${id}'`)[0].emailed === 1
+        ? true
+        : undefined,
+    );
 
     // The mail: who to, what about, and the message itself in its text.
     const textFile = await eventually(() => {

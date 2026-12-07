@@ -1,6 +1,10 @@
 // POST /api/feedback inside workerd, with a database of its own (the tables
 // from migrations/, test/worker/apply-migrations.ts) and the mail binding
 // as `wrangler dev` has it: it takes the message and sends nothing.
+import {
+  createExecutionContext,
+  waitOnExecutionContext,
+} from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Mailer } from "../../src/email.ts";
@@ -57,13 +61,24 @@ async function rows(): Promise<Row[]> {
   return all.results;
 }
 
-/** The Worker with a mailer of the test's own in place of the binding. */
+/**
+ * The Worker's answer, once what it went on doing after answering (the
+ * mail) is done too. A mail that threw there would fail the test here.
+ */
+async function finished(request: Request, vars: object = {}) {
+  const ctx = createExecutionContext();
+  const response = await app.fetch(
+    request,
+    { ...env, ...vars } as unknown as Env,
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+  return response;
+}
+
+/** The same, with a mailer of the test's own in place of the binding. */
 function withMailer(request: Request, mailer: Mailer, vars: Partial<Env> = {}) {
-  return app.fetch(request, {
-    ...env,
-    EMAIL: mailer,
-    ...vars,
-  } as unknown as Env);
+  return finished(request, { EMAIL: mailer, ...vars });
 }
 
 beforeEach(async () => {
@@ -101,7 +116,38 @@ describe("a message from the app", () => {
   });
 
   it("is marked as mailed once the mail went", async () => {
-    await exports.default.fetch(post(full));
+    await finished(post(full));
+    expect((await rows())[0].emailed).toBe(1);
+  });
+
+  it("is answered once it is saved: the answer doesn't wait for the mail", async () => {
+    let mailStarted = false;
+    let mailWent = () => {};
+    const slow: Mailer = {
+      send: () => {
+        mailStarted = true;
+        return new Promise<void>((went) => {
+          mailWent = went;
+        });
+      },
+    };
+    const ctx = createExecutionContext();
+    // With the answer waiting for the mail, this would never come back.
+    const response = await app.fetch(
+      post(full),
+      { ...env, EMAIL: slow } as unknown as Env,
+      ctx,
+    );
+    expect(response.status).toBe(201);
+    const answer = await response.json<{ id: string }>();
+    // Saved by then, and not yet mailed.
+    expect((await rows())[0]).toMatchObject({ id: answer.id, emailed: 0 });
+
+    // The mail follows, and the row says so once it went.
+    await expect.poll(() => mailStarted).toBe(true);
+    expect((await rows())[0].emailed).toBe(0);
+    mailWent();
+    await waitOnExecutionContext(ctx);
     expect((await rows())[0].emailed).toBe(1);
   });
 
@@ -143,9 +189,8 @@ describe("a message from the app", () => {
 
   it("keeps where it came from when Cloudflare says, and nothing about the address", async () => {
     const request = post(full, { "cf-connecting-ip": "203.0.113.7" });
-    const response = await app.fetch(
+    const response = await finished(
       new Request(request, { cf: { country: "IN" } } as RequestInit),
-      env,
     );
     expect(response.status).toBe(201);
     const saved = (await rows())[0];

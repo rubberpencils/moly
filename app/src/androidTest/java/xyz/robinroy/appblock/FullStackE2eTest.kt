@@ -87,6 +87,9 @@ class FullStackE2eTest {
 
     private fun stored(message: String) = Backend.rows("SELECT * FROM feedback WHERE message = ?", message)
 
+    /** Whether the server has mailed the maintainer about it: it does that after answering the app. */
+    private fun mailed(message: String) = (stored(message).single()["emailed"] as Number).toInt() == 1
+
     @Test
     fun feedbackSentFromTheForm_isInTheServersDatabase_andMailedToTheMaintainer() {
         appOnTheBackend()
@@ -118,8 +121,9 @@ class FullStackE2eTest {
         // The id the phone kept is the server's.
         assertEquals(row["id"], Storage.loadSentFeedback(ctx).single().id)
 
-        // And the maintainer was mailed about it, answerable to the sender.
-        assertEquals(1, (row["emailed"] as Number).toInt())
+        // And the maintainer is mailed about it, answerable to the sender.
+        // The server answers the app first: the mail follows.
+        assertTrue("never marked as mailed", eventually { mailed(message) })
         val mail = Backend.mails().single { it.id !in mailsBefore }
         assertEquals(listOf("maintainer@example.com"), mail.to)
         assertTrue(mail.subject, mail.subject.startsWith("[Feedback] Moly · ${info.versionName} · "))
@@ -141,6 +145,7 @@ class FullStackE2eTest {
         val row = stored(message).single()
         assertEquals("support", row["kind"])
         assertEquals("stuck@example.com", row["contact"])
+        assertTrue("never marked as mailed", eventually { mailed(message) })
         val mail = Backend.mails().single { it.id !in mailsBefore }
         assertTrue(mail.subject, mail.subject.startsWith("[Support] Moly · "))
         assertEquals("stuck@example.com", mail.replyTo)
