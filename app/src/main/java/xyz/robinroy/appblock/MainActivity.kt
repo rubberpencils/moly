@@ -71,7 +71,7 @@ class MainActivity : Activity() {
 
         // Floating action: fades into the page so rows scroll under it softly.
         val canvas = getColor(R.color.canvas)
-        val bar = LinearLayout(this).apply {
+        bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(side, Ui.dp(context, 36), side, Ui.dp(context, 20))
@@ -106,6 +106,12 @@ class MainActivity : Activity() {
     /** Whether this screen was left for one it opened itself (Settings, another page of Moly): coming back isn't opening Moly. */
     private var wentOut = false
 
+    /** This build became too old, or stopped being so, with the screen up. */
+    private val updateChanged: () -> Unit = { if (!isFinishing && !isDestroyed) render() }
+
+    /** "Block an app", floating over the page's foot: gone while this build is too old (render). */
+    private lateinit var bar: View
+
     override fun startActivity(intent: Intent?, options: Bundle?) {
         wentOut = true
         super.startActivity(intent, options)
@@ -119,11 +125,17 @@ class MainActivity : Activity() {
         wentOut = false
         turning = false
         Telemetry.alive(this)
+        // Is this build still allowed? If the answer changes that while
+        // the screen is up, the screen follows.
+        Update.onChange = updateChanged
+        Update.check(this, opened = true)
     }
 
     /** Left: a rule made here, or usage access allowed from here, shows on the home-screen widget (the blocker may be off). */
     override fun onStop() {
         super.onStop()
+        // (Only if it's still this screen's: one opened over this one starts before this one stops.)
+        if (Update.onChange === updateChanged) Update.onChange = null
         if (isChangingConfigurations) turning = true
         try { ScreenTimeWidget.screenChanged(this) } catch (e: Exception) {}
     }
@@ -144,6 +156,22 @@ class MainActivity : Activity() {
         val rules = Storage.loadRules(this)
         val ready = allRequirementsMet(this)
         put(topBar())
+
+        // A build the server calls too old: the way to the update, and
+        // nothing to change until then, as with a required setting off.
+        // The top bar stays: strict mode's way out and Help are behind it.
+        val tooOld = Update.tooOld(this)
+        bar.visibility = if (tooOld) View.GONE else View.VISIBLE
+        if (tooOld) {
+            put(updateCard(), 24)
+            if (!ready) put(setupCard(), 16)
+            put(Ui.muted(this,
+                if (rules.isEmpty()) "Blocking apps is back once Moly is updated."
+                else "Your ${rules.size} blocked " + (if (rules.size == 1) "app is" else "apps are") +
+                    " saved" + (if (ready) " and still blocked." else ".") + " The list is back once Moly is updated.")
+                .apply { gravity = Gravity.CENTER }, 28)
+            return
+        }
 
         if (!ready) put(setupCard(), 24)
 
@@ -270,6 +298,24 @@ class MainActivity : Activity() {
     // ----------------------------------------------------------------- setup
 
     /** The required settings as a checklist: tap a row, fix it, come back to a tick. */
+    /** This build is too old: say so, with the button to the update (Update). */
+    private fun updateCard(): View {
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(context, 20)
+            setPadding(p, p, p, p)
+            addView(Ui.display(context, Storage.UPDATE_TITLE, 24f))
+            addView(Ui.muted(context, "${Storage.UPDATE_NOTE} Update it to go on using it.")
+                .apply { setPadding(0, Ui.dp(context, 6), 0, 0) })
+            addView(Ui.primaryButton(context, "Update") {
+                // Play's screen isn't opening Moly again when it closes.
+                wentOut = true
+                Update.start(this@MainActivity)
+            }, Ui.lp(Ui.WRAP).apply { topMargin = Ui.dp(context, 18) })
+        }
+        return Ui.bezel(this, inner)
+    }
+
     private fun setupCard(): View {
         val reqs = Storage.Requirement.entries
         val done = reqs.count { requirementMet(this, it) }

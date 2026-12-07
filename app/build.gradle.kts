@@ -89,6 +89,9 @@ android {
 }
 
 dependencies {
+    // Google Play's in-app updates: the Update button of a build the server
+    // calls too old opens Play's own update screen (Update.kt).
+    implementation("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
     // Android's org.json is a stub off the device; this is the real thing for unit tests.
     testImplementation("org.json:json:20240303")
@@ -107,6 +110,10 @@ tasks.withType<Test>().configureEach {
     inputs.dir("src/main/res/xml")
     inputs.dir("src/main/res/layout")
     inputs.dir(rootProject.file("rules"))
+    // UpdateTest holds the server's MIN_VERSION to the app's own version.
+    inputs.file(rootProject.file("server/wrangler.jsonc"))
+    inputs.file(rootProject.file("server/src/index.ts"))
+    inputs.file("build.gradle.kts")
 }
 
 // The e2e tests' stand-in for YouTube (fixture/) goes on the device first.

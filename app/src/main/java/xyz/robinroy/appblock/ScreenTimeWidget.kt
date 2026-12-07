@@ -194,16 +194,21 @@ class ScreenTimeWidget : AppWidgetProvider() {
         private fun views(app: Context, t: Today?, widthDp: Int, heightDp: Int, texts: (List<String>) -> Unit): RemoteViews {
             val look = Storage.widgetLook(widthDp, heightDp, t?.anyLimited ?: false)
             val (side, edge) = Storage.widgetPaddingDp(look)
-            val face = face(app, t, look)
+            // A build the server calls too old: the widget asks for the update instead.
+            val tooOld = Update.tooOld(app)
+            val face = if (tooOld) updateFace(app, look) else face(app, t, look)
             texts(textsOf(face))
             return RemoteViews(app.packageName, R.layout.widget_screen_time).apply {
                 setViewPadding(R.id.widget_root, Ui.dp(app, side), Ui.dp(app, edge), Ui.dp(app, side), Ui.dp(app, edge))
                 setImageViewBitmap(R.id.widget_picture, draw(app, face, widthDp - 2 * side, heightDp - 2 * edge))
+                setInt(R.id.widget_root, "setBackgroundResource",
+                    if (tooOld) R.drawable.widget_background_update else R.drawable.widget_background)
                 setContentDescription(R.id.widget_root,
-                    if (t == null) app.getString(R.string.widget_ask) else Storage.widgetSummary(t.totalMs, t.limitedMs, t.anyLimited))
-                // Without usage access, Moly's home screen has the way to allow it.
+                    if (tooOld) "${Storage.UPDATE_TITLE}. ${Storage.UPDATE_NOTE}"
+                    else if (t == null) app.getString(R.string.widget_ask) else Storage.widgetSummary(t.totalMs, t.limitedMs, t.anyLimited))
+                // Without usage access, Moly's home screen has the way to allow it; too old, the way to the update.
                 setOnClickPendingIntent(R.id.widget_root,
-                    opening(app, if (t == null) MainActivity::class.java else UsageActivity::class.java))
+                    opening(app, if (tooOld || t == null) MainActivity::class.java else UsageActivity::class.java))
             }
         }
 
@@ -261,6 +266,19 @@ class ScreenTimeWidget : AppWidgetProvider() {
                 }, Ui.lp().apply { topMargin = Ui.dp(app, 2) })
             }
             return column
+        }
+
+        /** The widget of a build that's too old: its card in ink, and the words. */
+        private fun updateFace(app: Context, look: Storage.WidgetLook): View = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Ui.txt(app, Storage.UPDATE_TITLE, Storage.WIDGET_TOTAL_SP, R.color.on_ink, tracking = -0.02f,
+                lineSpacing = 1f, editorial = true).apply {
+                maxLines = 1
+                tag = FIT
+            }, Ui.lp())
+            if (!look.compact) addView(Ui.txt(app, "${Storage.UPDATE_NOTE} Tap to update.", 13f, R.color.on_ink),
+                Ui.lp().apply { topMargin = Ui.dp(app, 6) })
         }
 
         /**

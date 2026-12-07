@@ -25,7 +25,9 @@
     <!-- Fetches the signed rules for spotting Shorts and Reels
          (rules/v1/rules.signed.json in the repo, from trymoly.com)
          so a redesign is fixed without an app update. A plain download: nothing about the
-         phone or its user is sent. -->
+         phone or its user is sent. The same goes for asking the server the
+         oldest version still allowed (Update). Feedback and the usage
+         counts are what Moly sends. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- The tick as the limit dialog's steppers change -->
@@ -82,8 +84,8 @@
          restores it on a new phone or a reinstall. It's the default, spelled
          out so it stays on. Strict mode's file is left out (backup_rules,
          data_extraction_rules): on a new phone Moly isn't a device admin. -->
-    <!-- usesCleartextTraffic: HTTPS only, never plain HTTP. The rules fetch
-         is the one connection, and it's to an https:// URL; this makes the
+    <!-- usesCleartextTraffic: HTTPS only, never plain HTTP. Every connection
+         Moly makes is to an https:// URL; this makes the
          system refuse plain HTTP anyway (also the default since Android 9,
          but it shouldn't hang on a default). -->
     <application
