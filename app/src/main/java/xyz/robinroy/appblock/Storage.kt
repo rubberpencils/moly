@@ -611,6 +611,175 @@ object Storage {
     fun fmtLeft(usedMs: Long, allowMin: Int): String =
         fmtExact(remainingMs(usedMs, allowMin) + 999) + " left"
 
+    // ---- the limit sheet's hints: what a limit comes to in a day, and where to start ----
+    //
+    // "5 minutes in any 2 hours" doesn't say how much time that is in a day,
+    // and a rolling window isn't something people have a feel for. So the
+    // sheet says it: the most the rule can give in a day and, when the
+    // screen-time history has the app's last two weeks, what those weeks
+    // would have come to under it. The same history picks the quick pick to
+    // start from.
+
+    /** How far back the hints look: the two weeks a first sync brings in (HISTORY_BACKFILL_MS). */
+    const val HINT_DAYS = 14L
+
+    /** An app used less than this a day says nothing about a limit: the hint falls back to the rule's own ceiling. */
+    const val HINT_MIN_AVG_MS = 60_000L
+
+    /** An app used less than this a day gets no suggestion: there's little to cut, and any quick pick would do. */
+    const val SUGGEST_MIN_AVG_MS = 10 * 60_000L
+
+    /** A suggested limit aims for this share of what the app gets now: enough to feel, not so much it's given up on. */
+    const val SUGGEST_SHARE = 0.5
+
+    /**
+     * The most minutes a day `rule` can give. Up to a day's window that's
+     * exact: every allowance used the moment it comes back, around the
+     * clock. A longer window's allowance could all go in one day, so there
+     * it's the allowance spread evenly over the window.
+     */
+    fun dailyCapMin(rule: Rule): Long =
+        if (rule.windowMin <= 1440) maxUseMin(rule, 1440)
+        else rule.allowMin.toLong() * 1440 / rule.windowMin
+
+    /** The ceiling in words, to follow a rule: "up to 1 hour a day", "about 51 minutes a day". */
+    fun dailyCapPhrase(rule: Rule): String {
+        val cap = dailyCapMin(rule).toInt()
+        return when {
+            cap < 1 -> "less than a minute a day"
+            rule.windowMin <= 1440 -> "up to ${fmtSpan(cap)} a day"
+            else -> "about ${fmtSpan(cap)} a day"
+        }
+    }
+
+    /** The app picker's note on what a new block starts at: the rule, and what it comes to in a day. */
+    fun newBlockNote(rule: Rule): String =
+        "New blocks start at ${fmtSpan(rule.allowMin)} in any ${fmtSpan(rule.windowMin)}, " +
+            "${dailyCapPhrase(rule)}. Change it after."
+
+    /**
+     * What the hints know of an app's recent use: when it was on screen
+     * (`spans`, oldest first, none overlapping) over `days` days, today so
+     * far counted as one.
+     */
+    data class Recent(val spans: List<Pair<Long, Long>>, val days: Int) {
+        val totalMs: Long get() = spans.sumOf { it.second - it.first }
+        val avgMs: Long get() = totalMs / days
+    }
+
+    /**
+     * An app's sessions as the hints want them: the last HINT_DAYS days up
+     * to `now`, or as many of them as the history has. `firstDay` is where
+     * the history starts; null while it's empty, and then so is the answer.
+     */
+    fun recent(
+        sessions: List<Session>, firstDay: java.time.LocalDate?, today: java.time.LocalDate,
+        zone: java.time.ZoneId, now: Long,
+    ): Recent? {
+        if (firstDay == null) return null
+        val first = maxOf(today.minusDays(HINT_DAYS - 1), minOf(firstDay, today))
+        val from = dayBounds(first, zone).first
+        val to = minOf(dayBounds(today, zone).second, now)
+        val days = (java.time.temporal.ChronoUnit.DAYS.between(first, today) + 1).toInt().coerceAtLeast(1)
+        return Recent(union(clip(sessions, from, to).map { it.start to it.end }), days)
+    }
+
+    /**
+     * Past use replayed under `rule`: the parts of `spans` (oldest first,
+     * none overlapping) the rule would have let through. Each visit starts
+     * when it really did and runs until it really ended or the allowance
+     * ran out, whichever came first. The wall ends a visit: nobody sits at
+     * it waiting for time to come back. Whether the app would have been
+     * opened at other times instead is anyone's guess, and isn't guessed at.
+     *
+     * During a visit, use in the window grows by the second, except while
+     * the window's far edge is passing over an older visit: then as much
+     * leaves the window as is added. So the wall comes after as much use as
+     * was left at the start, plus however long the edge spent over older
+     * visits on the way.
+     */
+    fun replay(spans: List<Pair<Long, Long>>, rule: Rule): List<Pair<Long, Long>> {
+        val allowMs = rule.allowMin * 60_000L
+        val windowMs = rule.windowMin * 60_000L
+        val kept = ArrayList<Pair<Long, Long>>()
+        var first = 0   // kept[first] onward can still be inside a window
+        for ((start, end) in spans) {
+            if (end <= start) continue
+            while (first < kept.size && kept[first].second <= start - windowMs) first++
+            var used = 0L
+            for (i in first until kept.size) used += kept[i].second - maxOf(kept[i].first, start - windowMs)
+            if (used >= allowMs) continue   // the wall, straight away
+            var left = allowMs - used
+            var t = start
+            var i = first
+            while (t < end) {
+                val edge = t - windowMs
+                while (i < kept.size && kept[i].second <= edge) i++
+                if (i == kept.size) { t += left; break }   // nothing older left in the window
+                val (a, b) = kept[i]
+                if (edge < a) {
+                    val gap = a - edge
+                    if (left <= gap) { t += left; break }
+                    t += gap
+                    left -= gap
+                } else {
+                    t += b - edge
+                    i++
+                }
+            }
+            kept += start to minOf(t, end)
+        }
+        return kept
+    }
+
+    /** What `recent` would have averaged a day under `rule`. */
+    fun replayAvgMs(recent: Recent, rule: Rule): Long =
+        replay(recent.spans, rule).sumOf { it.second - it.first } / recent.days
+
+    /**
+     * The line under the limit sheet's summary: what this limit comes to in
+     * a day. With enough history of the app, that's the history replayed
+     * under the limit, beside what the app gets now; without, the most the
+     * limit can give.
+     */
+    fun limitHint(rule: Rule, recent: Recent?): String {
+        if (recent == null || recent.avgMs < HINT_MIN_AVG_MS) return when {
+            dailyCapMin(rule) < 1 -> "Less than a minute a day, on average."
+            rule.windowMin <= 1440 ->
+                "Up to ${fmtSpan(dailyCapMin(rule).toInt())} a day, if you use every minute as it comes back."
+            else -> "About ${fmtSpan(dailyCapMin(rule).toInt())} a day, on average."
+        }
+        val now = recent.avgMs
+        val then = replayAvgMs(recent, rule)
+        val over = if (recent.days == 1) "today" else "your last ${recent.days} days"
+        return when {
+            // No difference a minute can show: the limit sits above how the app is used.
+            then / 60_000 >= now / 60_000 ->
+                "About what you use now: ${fmtScreenTime(now)} a day, going by $over."
+            then < 60_000 ->
+                "Less than a minute a day, going by $over. You average ${fmtScreenTime(now)} now."
+            else ->
+                "About ${fmtScreenTime(then)} a day, going by $over. You average ${fmtScreenTime(now)} now."
+        }
+    }
+
+    /**
+     * The quick pick to start from: the one that would have left the app
+     * closest to SUGGEST_SHARE of what it got (the earlier pick on a tie).
+     * Null without enough use to go by.
+     */
+    fun suggestRule(recent: Recent?): Rule? {
+        if (recent == null || recent.avgMs < SUGGEST_MIN_AVG_MS) return null
+        val target = (recent.totalMs * SUGGEST_SHARE).toLong()
+        return PRESETS.minByOrNull { preset ->
+            Math.abs(replay(recent.spans, preset).sumOf { it.second - it.first } - target)
+        }
+    }
+
+    /** A quick pick's label: "5 minutes in 2 hours", and "Suggested: 15 minutes in 2 hours" on the one suggested. */
+    fun pickLabel(preset: Rule, suggested: Boolean): String =
+        (if (suggested) "Suggested: " else "") + "${fmtSpan(preset.allowMin)} in ${fmtSpan(preset.windowMin)}"
+
     // ---- the clock: everything time-stamped moves with it ----
     //
     // The usage logs and strict mode's times are wall-clock times, and the

@@ -851,6 +851,12 @@ class MainActivity : Activity() {
      * one. One layout covers everything from "1 minute in any 15 minutes" to "6 hours
      * in any week", so there is no separate typing mode. OK (enabled only
      * for a valid rule) saves straight away; Remove lives here too.
+     *
+     * Under the summary, what the limit comes to in a day (Storage.limitHint):
+     * a rolling window alone doesn't say. Once the app's last two weeks are
+     * read from the screen-time history, the line goes by them, and the
+     * quick pick that would have left about half of that use moves to the
+     * front as "Suggested".
      */
     private fun showLimitDialog(pkg: String, rule: Rule) {
         val name = labelFor(pkg)
@@ -858,6 +864,8 @@ class MainActivity : Activity() {
 
         val summary = Ui.display(this, "", 26f)
         val note = Ui.muted(this, "", 14f)
+        // The app's recent use, once read; null until then, and for an app with no history.
+        var recent: Storage.Recent? = null
 
         val allow = SpanPicker(this, "Allow", listOf(Storage.SpanUnit.MIN, Storage.SpanUnit.HR), rule.allowMin)
         val window = SpanPicker(this, "In any", Storage.SpanUnit.entries, rule.windowMin)
@@ -869,8 +877,7 @@ class MainActivity : Activity() {
 
         // Quick picks: tap to fill both sides; the matching one stays lit.
         val chips = Storage.PRESETS.associateWith { preset ->
-            Ui.txt(this, "${Storage.fmtSpan(preset.allowMin)} in ${Storage.fmtSpan(preset.windowMin)}",
-                14f, medium = true).apply {
+            Ui.txt(this, Storage.pickLabel(preset, suggested = false), 14f, medium = true).apply {
                 setPadding(Ui.dp(context, 14), Ui.dp(context, 9), Ui.dp(context, 14), Ui.dp(context, 9))
                 isClickable = true
                 Ui.press(this, 0.95f)
@@ -903,8 +910,7 @@ class MainActivity : Activity() {
                 summary.text = "${Storage.fmtSpan(r.allowMin)} in any ${Storage.fmtSpan(r.windowMin)}"
                 summary.alpha = 1f
                 note.setTextColor(getColor(R.color.muted))
-                note.text = "Time comes back as old use rolls out of the window, so there's " +
-                    "no midnight reset."
+                note.text = Storage.limitHint(r, recent)
             } else {
                 // Keep the last good summary, dimmed, and say what's wrong.
                 summary.alpha = 0.3f
@@ -923,6 +929,10 @@ class MainActivity : Activity() {
         allow.changed = ::describe
         window.changed = ::describe
 
+        val picks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun chipLp() = Ui.lp(Ui.WRAP).apply { marginEnd = Ui.dp(this@MainActivity, 8) }
+        for (chip in chips.values) picks.addView(chip, chipLp())
+
         sheet.add(summary, 20)
         sheet.add(note, 6)
         sheet.add(allow.view, 24)
@@ -931,13 +941,24 @@ class MainActivity : Activity() {
         sheet.add(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                for (chip in chips.values) addView(chip, Ui.lp(Ui.WRAP).apply {
-                    marginEnd = Ui.dp(context, 8)
-                })
-            })
+            addView(picks)
         }, 10)
+
+        // The app's last two weeks, read off the main thread: the hint then goes
+        // by them, and the pick they suggest is named and moved to the front.
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        History.loadApp(this, pkg, today.minusDays(Storage.HINT_DAYS - 1), today, zone) { span ->
+            if (span == null || isDestroyed) return@loadApp
+            recent = Storage.recent(span.sessions, span.firstDay, today, zone, span.now)
+            Storage.suggestRule(recent)?.let { suggested ->
+                val chip = chips.getValue(suggested)
+                chip.text = Storage.pickLabel(suggested, suggested = true)
+                picks.removeView(chip)
+                picks.addView(chip, 0, chipLp())
+            }
+            describe()
+        }
         sheet.actions(
             sheet.secondary("Cancel"), ok,
             // Removing an app gives all its time back: not in strict mode.

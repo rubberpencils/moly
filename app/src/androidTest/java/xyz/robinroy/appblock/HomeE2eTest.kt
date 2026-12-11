@@ -18,6 +18,7 @@ import xyz.robinroy.appblock.E2e.pressOk
 import xyz.robinroy.appblock.E2e.seedUsage
 import xyz.robinroy.appblock.E2e.setBlocker
 import xyz.robinroy.appblock.E2e.shell
+import xyz.robinroy.appblock.E2e.shot
 import xyz.robinroy.appblock.E2e.text
 import xyz.robinroy.appblock.E2e.textContains
 import xyz.robinroy.appblock.E2e.waitFor
@@ -27,10 +28,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * The home screen and the limit dialog: what you set there is what gets
- * saved and what the blocker enforces.
+ * saved and what the blocker enforces, and what the dialog says a limit
+ * comes to in a day.
  */
 @RunWith(AndroidJUnit4::class)
 class HomeE2eTest {
@@ -117,6 +121,58 @@ class HomeE2eTest {
     }
 
     @Test
+    fun limitDialog_saysWhatTheLimitComesToInADay() {
+        freshState(mapOf(CLOCK to Rule(allowMin = 5, windowMin = 120)))
+        openHome()
+        openLimitDialog("Clock")
+
+        // Nothing known of how Clock is used: the most the limit can give, and it follows the fields.
+        waitFor(text("Up to 1 hour a day, if you use every minute as it comes back."))
+        shot("limit-1-hint-without-history")
+        waitFor(By.desc("In any: less")).click()     // 2 -> 1 hr
+        waitFor(text("Up to 2 hours a day, if you use every minute as it comes back."))
+        // No history, no suggestion: the quick picks are as they were.
+        waitFor(text("5 minutes in 2 hours"))
+        assertFalse(appears(textContains("Suggested"), timeout = 1_000))
+    }
+
+    @Test
+    fun limitDialog_goesByTheAppsLastTwoWeeks_andSuggestsWhereToStart() {
+        freshState(mapOf(CLOCK to Rule(allowMin = 5, windowMin = 120)))
+        // Clock for half an hour at 8 AM, 1 PM and 9 PM, an hour and a half a day, on each of
+        // the 13 days before today: with today, the two weeks the dialog reads. Past days at
+        // fixed hours, so the time of day the test runs at doesn't change what it sees.
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        History.insertForTests(ctx, (1L..13L).flatMap { ago ->
+            listOf(8, 13, 21).map { hour ->
+                val start = today.minusDays(ago).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+                Storage.Session(CLOCK, start, start + 30.min)
+            }
+        })
+        openHome()
+        openLimitDialog("Clock")
+
+        // 5 minutes of each sitting would have got through: 15 minutes on 13 days of 14.
+        waitFor(text("About 13 minutes a day, going by your last 14 days. You average 1 hour 23 minutes now."))
+        // The quick pick that would have left about half of it is named, and comes first.
+        val suggested = waitFor(text("Suggested: 15 minutes in 2 hours"))
+        assertTrue("the suggested quick pick isn't first",
+            suggested.visibleBounds.left < waitFor(text("5 minutes in 2 hours")).visibleBounds.left)
+        shot("limit-2-hint-from-history")
+
+        suggested.click()
+        waitFor(text("15 minutes in any 2 hours"))
+        waitFor(text("About 41 minutes a day, going by your last 14 days. You average 1 hour 23 minutes now."))
+        shot("limit-3-suggestion-picked")
+        pressOk()
+
+        waitFor(text("15 minutes in any 2 hours · 0 seconds used"))
+        assertEquals(Rule(15, 120), Storage.loadRules(ctx)[CLOCK])
+        shot("limit-4-saved")
+    }
+
+    @Test
     fun allowanceAsLongAsTheWindow_isRefused_untilItFits() {
         freshState(mapOf(CLOCK to Rule(allowMin = 5, windowMin = 120)))
         openHome()
@@ -169,6 +225,9 @@ class HomeE2eTest {
         openHome()
 
         waitFor(text("Block an app")).click()
+        // What a new block starts at, and what that is in a day.
+        waitFor(text("New blocks start at 5 minutes in any 2 hours, up to 1 hour a day. Change it after."))
+        shot("limit-5-picker-note")
         waitFor(By.clazz(EditText::class.java)).text = "Clock"   // the search box
         waitFor(text("Clock").clazz(TextView::class.java)).click()   // the row, not the search box
         waitFor(text("Block 1 selected app")).click()
