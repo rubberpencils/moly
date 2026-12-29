@@ -63,7 +63,6 @@ describe("the website", () => {
   it.each([
     ["/style.css", "text/css"],
     ["/email-menu.js", "javascript"],
-    ["/rolling-window.js", "javascript"],
   ])("%s is served as %s", async (path, type) => {
     const response = await get(path);
     expect(response.status).toBe(200);
@@ -79,6 +78,7 @@ describe("the website", () => {
     ["/apple-touch-icon.png", "image/png"],
     ["/site.webmanifest", "application/manifest+json"],
     ["/img/og.jpg", "image/jpeg"],
+    ["/img/rolling-window.gif", "image/gif"],
     ["/robots.txt", "text/plain"],
     ["/sitemap.xml", "xml"],
     ["/.well-known/security.txt", "text/plain"],

@@ -138,7 +138,7 @@ describe("each page's markup", () => {
     (file) => {
       const source = read(file);
       const paths = [
-        ...source.matchAll(/(?:href|src|data-src)="(\/[^"/][^"]*|\/)"/g),
+        ...source.matchAll(/(?:href|src|srcset)="(\/[^"/][^"]*|\/)"/g),
         ...source.matchAll(/url\("(\/[^"]*)"\)/g),
       ].map((match) => (match[1] ?? "").replace(/#.*$/, ""));
       expect(paths.length).toBeGreaterThan(0);

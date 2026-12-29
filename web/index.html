@@ -93,24 +93,19 @@
 
   <section class="section section--window" id="window">
     <div class="wrap">
-      <div class="section__head">
-        <h2>A daily limit is gone by breakfast. <em>This one comes back.</em></h2>
-        <p>Here is a limit of 10 minutes in any 2 hours. The shaded window is
-        the last 2 hours, and it moves with the clock. As old use slides out
-        of the back, those minutes are yours again.</p>
-      </div>
-      <div class="demo" id="demo" hidden>
-        <div class="demo__top">
-          <p class="demo__left"><b data-demo="left">10</b><span data-demo="unit">minutes left</span></p>
-          <p class="demo__status"><span class="demo__clock" data-demo="clock"></span><span data-demo="status"></span></p>
-          <button type="button" data-demo="play">Play</button>
+      <div class="feature">
+        <div>
+          <h2>A daily limit is gone by breakfast. <em>This one comes back.</em></h2>
+          <p>The shaded window is always the last 2 hours. As old use slides
+          out of the back, those minutes are yours again. No midnight reset,
+          nothing to burn through in one sitting.</p>
         </div>
-        <div class="demo__track" data-demo="track" aria-hidden="true"><div class="demo__window" data-demo="window"></div></div>
-        <input type="range" data-demo="time" aria-label="Time of day">
-        <div class="demo__hours" aria-hidden="true"><span>7:30 AM</span><span>11 AM</span><span>2:30 PM</span></div>
+        <picture class="loop">
+          <source srcset="/img/rolling-window.png" media="(prefers-reduced-motion: reduce)">
+          <img src="/img/rolling-window.gif" width="540" height="360" loading="lazy"
+            alt="5 minutes in any 2 hours: used minutes slide out of the window and come back">
+        </picture>
       </div>
-      <p class="demo__note">With 10 minutes a day instead, you would have
-      run out at 8:44 AM and stayed out until midnight.</p>
     </div>
   </section>
 
@@ -259,7 +254,6 @@
       href="mailto:support@trymoly.com">Open default client</a></span></span>
     </div>
   </footer>
-  <script type="module" src="/rolling-window.js"></script>
   <script src="/email-menu.js"></script>
 </body>
 </html>
