@@ -174,6 +174,17 @@ describe("each page's markup", () => {
   });
 });
 
+describe("the home page", () => {
+  it("sends people to Moly's page on Google Play, with no test to join", () => {
+    const html = read("index.html");
+    const play =
+      "https://play.google.com/store/apps/details?id=xyz.robinroy.appblock";
+    expect(html.split(`href="${play}"`).length - 1).toBe(2);
+    expect(html).not.toMatch(/tester|test version|closed test/i);
+    expect(html).not.toContain("groups.google.com");
+  });
+});
+
 describe("the icons", () => {
   // The 404 page is opened in a tab too.
   const withIcons = [...pages.map(([file]) => file), "404.html"];

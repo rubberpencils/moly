@@ -63,7 +63,7 @@ describe("the website", () => {
   it.each([
     ["/style.css", "text/css"],
     ["/email-menu.js", "javascript"],
-    ["/shot-viewer.js", "javascript"],
+    ["/rolling-window.js", "javascript"],
   ])("%s is served as %s", async (path, type) => {
     const response = await get(path);
     expect(response.status).toBe(200);

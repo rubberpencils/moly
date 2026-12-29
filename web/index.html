@@ -74,7 +74,7 @@
         allowance every few hours: enough to check in, never enough to
         binge.</p>
         <div class="actions">
-          <a class="button" href="#get">Get the test version</a>
+          <a class="button" href="https://play.google.com/store/apps/details?id=xyz.robinroy.appblock" target="_blank" rel="noopener">Get it on Google Play</a>
           <a class="text-link" href="#window">See how it works</a>
         </div>
         <p class="fine">Free and open source. No ads, no account.</p>
@@ -237,81 +237,11 @@
     </div>
   </section>
 
-  <section class="section get" id="get">
+  <section class="section get night" id="get">
     <div class="wrap">
-      <div class="section__head">
-        <h2>Get the test version</h2>
-        <p>Moly is in closed testing on Google Play. Three steps, on your
-        Android phone. Use the Google account your Play Store is signed in
-        with for all three.</p>
-      </div>
-
-      <ol class="steps">
-        <li>
-          <strong>Join the testers group.</strong>
-          Open <a href="https://groups.google.com/g/appblock-testers" target="_blank" rel="noopener">moly-testers</a>
-          and tap <em>Join group</em>.
-          <button type="button" class="shot-btn" data-src="/img/step1-join-group.webp"
-            data-alt="The moly-testers group page on Google Groups, a red arrow pointing at its Join group button">See screenshot</button>
-        </li>
-        <li>
-          <strong>Become a tester.</strong>
-          Open the <a href="https://play.google.com/apps/testing/xyz.robinroy.appblock" target="_blank" rel="noopener">testing page</a>
-          and tap <em>Become a tester</em>. It then says <em>You are a tester.</em>
-          <button type="button" class="shot-btn" data-src="/img/step2-tester.webp"
-            data-alt="The Moly testing page on Google Play, saying You are a tester.">See screenshot</button>
-          <aside class="note note--wait">
-            <strong>Google Play may take about 30 minutes to catch up.</strong>
-            Until then, Moly's Play Store page may say
-            <em>Item not found.</em>
-            <button type="button" class="shot-btn" data-src="/img/play-not-found.webp"
-              data-alt="Google Play showing Item not found. with a Try again button">See screenshot</button>
-            If you did steps 1 and 2 and saw <em>You are a tester.</em>, you're
-            all set: go on to step 3, and if Play isn't ready yet, try again a
-            little later.
-          </aside>
-        </li>
-        <li>
-          <strong>Install Moly.</strong>
-          Open <a href="https://play.google.com/store/apps/details?id=xyz.robinroy.appblock" target="_blank" rel="noopener">Moly on Google Play</a>
-          and tap <em>Install</em>. If Play still says <em>Item not found.</em>,
-          give it a little longer and try again.
-        </li>
-      </ol>
-
-      <aside class="note">
-        <strong>Know someone who'd like to try it?</strong>
-        Share this page, <a id="page-url" href="/" target="_blank" rel="noopener">this page</a><button
-          id="copy-url" class="copy" type="button" title="Copy link"
-          aria-label="Copy link" hidden><svg viewBox="0 0 24 24" width="16"
-          height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2
-          2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2
-          0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button>,
-        not the Play Store or group links. Those only work after the steps
-        above, in order.
-      </aside>
-      <script>
-        const pageUrl = document.getElementById("page-url");
-        const copyUrl = document.getElementById("copy-url");
-        pageUrl.href = location.origin + location.pathname;
-        pageUrl.textContent = location.host + location.pathname.replace(/\/$/, "");
-        if (navigator.clipboard) {
-          const copy = async (event) => {
-            event.preventDefault();
-            await navigator.clipboard.writeText(pageUrl.href);
-            copyUrl.dataset.copied = "";
-            copyUrl.title = "Copied!";
-            setTimeout(() => {
-              delete copyUrl.dataset.copied;
-              copyUrl.title = "Copy link";
-            }, 2000);
-          };
-          copyUrl.hidden = false;
-          copyUrl.addEventListener("click", copy);
-          pageUrl.addEventListener("click", copy);
-          pageUrl.title = "Copy link";
-        }
-      </script>
+      <h2>Enough to check in, <em>never enough to binge.</em></h2>
+      <a class="button" href="https://play.google.com/store/apps/details?id=xyz.robinroy.appblock" target="_blank" rel="noopener">Get it on Google Play</a>
+      <p>Free, for Android 8.0 and newer.</p>
     </div>
   </section>
   </main>
@@ -329,11 +259,6 @@
       href="mailto:support@trymoly.com">Open default client</a></span></span>
     </div>
   </footer>
-  <dialog id="shot-viewer" class="shot-viewer" aria-label="Screenshot">
-    <button type="button" class="shot-viewer__close" aria-label="Close">&times;</button>
-    <img alt="">
-  </dialog>
-  <script src="/shot-viewer.js"></script>
   <script type="module" src="/rolling-window.js"></script>
   <script src="/email-menu.js"></script>
 </body>
