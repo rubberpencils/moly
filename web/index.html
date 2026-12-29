@@ -56,100 +56,285 @@
   </script>
 </head>
 <body>
-  <nav><a href="/">Moly</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  <h1>Moly</h1>
-  <p>Moly is an app blocker for Android with a rolling budget: a few
-  minutes per app, every few hours. It also blocks YouTube Shorts and
-  Instagram Reels.</p>
+  <header class="site-header">
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">Moly</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+      <a class="button" href="/#get">Get Moly</a>
+    </nav>
+  </header>
 
-  <h2>Get the test version</h2>
-  <p>Hi, and thank you for being a beta tester! Your feedback shapes
-  Moly before it reaches everyone on Google Play.</p>
-  <p>Moly is in closed testing on Google Play. Three steps, on your
-  Android phone. Use the Google account your Play Store is signed in with
-  for all three.</p>
+  <main>
+  <section class="hero night">
+    <div class="wrap">
+      <div>
+        <h1>A few minutes, <em>on a loop.</em></h1>
+        <p>Moly is an app blocker for Android. Give each app a small
+        allowance every few hours: enough to check in, never enough to
+        binge.</p>
+        <div class="actions">
+          <a class="button" href="#get">Get the test version</a>
+          <a class="text-link" href="#window">See how it works</a>
+        </div>
+        <p class="fine">Free and open source. No ads, no account.</p>
+      </div>
+      <div class="stage">
+        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+          <defs><linearGradient id="ring-green"><stop offset="0" stop-color="#e8f6f2"/><stop offset="1" stop-color="#3ddc9a"/></linearGradient></defs>
+          <circle cx="50" cy="50" r="46" stroke="#fff" stroke-opacity=".08"/>
+          <circle cx="50" cy="50" r="46" pathLength="100" stroke="url(#ring-green)"/>
+        </svg>
+        <div class="phone"><img src="/img/app/home.webp" width="720" height="1600" fetchpriority="high"
+          alt="Moly's home screen: 2 hours 7 minutes of screen time today, a chart of the day, and the blocked apps with the time each has left"></div>
+      </div>
+    </div>
+  </section>
 
-  <ol class="steps">
-    <li>
-      <strong>Join the testers group.</strong>
-      Open <a href="https://groups.google.com/g/appblock-testers" target="_blank" rel="noopener">moly-testers</a>
-      and tap <em>Join group</em>.
-      <button type="button" class="shot-btn" data-src="/img/step1-join-group.webp"
-        data-alt="The moly-testers group page on Google Groups, a red arrow pointing at its Join group button">See screenshot</button>
-    </li>
-    <li>
-      <strong>Become a tester.</strong>
-      Open the <a href="https://play.google.com/apps/testing/xyz.robinroy.appblock" target="_blank" rel="noopener">testing page</a>
-      and tap <em>Become a tester</em>. It then says <em>You are a tester.</em>
-      <button type="button" class="shot-btn" data-src="/img/step2-tester.webp"
-        data-alt="The Moly testing page on Google Play, saying You are a tester.">See screenshot</button>
-      <aside class="note note--wait">
-        <strong>Google Play may take about 30 minutes to catch up.</strong>
-        Until then, Moly's Play Store page may say
-        <em>Item not found.</em>
-        <button type="button" class="shot-btn" data-src="/img/play-not-found.webp"
-          data-alt="Google Play showing Item not found. with a Try again button">See screenshot</button>
-        If you did steps 1 and 2 and saw <em>You are a tester.</em>, you're
-        all set: go on to step 3, and if Play isn't ready yet, try again a
-        little later.
+  <section class="section section--window" id="window">
+    <div class="wrap">
+      <div class="section__head">
+        <h2>A daily limit is gone by breakfast. <em>This one comes back.</em></h2>
+        <p>Here is a limit of 10 minutes in any 2 hours. The shaded window is
+        the last 2 hours, and it moves with the clock. As old use slides out
+        of the back, those minutes are yours again.</p>
+      </div>
+      <div class="demo" id="demo" hidden>
+        <div class="demo__top">
+          <p class="demo__left"><b data-demo="left">10</b><span data-demo="unit">minutes left</span></p>
+          <p class="demo__status"><span class="demo__clock" data-demo="clock"></span><span data-demo="status"></span></p>
+          <button type="button" data-demo="play">Play</button>
+        </div>
+        <div class="demo__track" data-demo="track" aria-hidden="true"><div class="demo__window" data-demo="window"></div></div>
+        <input type="range" data-demo="time" aria-label="Time of day">
+        <div class="demo__hours" aria-hidden="true"><span>7:30 AM</span><span>11 AM</span><span>2:30 PM</span></div>
+      </div>
+      <p class="demo__note">With 10 minutes a day instead, you would have
+      run out at 8:44 AM and stayed out until midnight.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="feature">
+        <div>
+          <h2>Set the rule <em>while you're calm.</em></h2>
+          <p>Pick an app and how much of it you want: 5 minutes in 2 hours, 30
+          minutes in 4 hours, whatever suits you. When the pull comes later,
+          the decision is already made.</p>
+        </div>
+        <div class="phone"><img src="/img/app/limit.webp" width="720" height="1600" loading="lazy"
+          alt="Setting a limit for YouTube: 30 minutes in any 4 hours"></div>
+      </div>
+
+      <div class="feature feature--flip">
+        <div>
+          <h2>Time's up? <em>A calm wall.</em></h2>
+          <p>It covers the app and tells you when your minutes come back, in
+          split screen and pop-up windows too. Notifications still arrive, and
+          music and downloads keep going.</p>
+        </div>
+        <div class="phone"><img src="/img/app/wall.webp" width="720" height="1600" loading="lazy"
+          alt="The wall over Chrome: Chrome is blocked. Try again in 18 minutes."></div>
+      </div>
+
+      <div class="feature">
+        <div>
+          <h2>Skip Shorts and Reels. <em>Keep the rest.</em></h2>
+          <p>Block YouTube Shorts and Instagram Reels on their own. Your
+          subscriptions, your searches and your friends' messages stay
+          open.</p>
+        </div>
+        <div class="phone"><img src="/img/app/shorts.webp" width="720" height="1600" loading="lazy"
+          alt="The wall over YouTube Shorts: Shorts are blocked. The rest of YouTube is still open."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section night">
+    <div class="wrap">
+      <div class="feature">
+        <div>
+          <h2>Strict mode. <em>Locked in, until your way out.</em></h2>
+          <p>For the days you'd talk yourself out of it. No uninstalling Moly,
+          no force stop, no switching it off, and limits can only get
+          stricter.</p>
+          <ul class="ways">
+            <li><strong>Plug in to unlock</strong>You can only turn it off while your phone is plugged in.</li>
+            <li><strong>Or wait out a cooldown</strong>Tap Stop, then wait as long as you decided beforehand.</li>
+            <li><strong>Emergency passes, if you want them</strong>A few minutes with your blocked apps when you really need them.</li>
+          </ul>
+        </div>
+        <div class="pair">
+          <div class="phone"><img src="/img/app/strict-setup.webp" width="720" height="1600" loading="lazy"
+          alt="Setting up strict mode: plug in to unlock, or a cooldown"></div>
+          <div class="phone"><img src="/img/app/strict.webp" width="720" height="1600" loading="lazy"
+          alt="Strict mode is on, with a cooldown of 1 hour. Want out? You'll have to wait."></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="feature feature--flip">
+        <div>
+          <h2>See where <em>the day goes.</em></h2>
+          <p>Screen time by day, week, month and year. Open any app for its
+          patterns: the daily average, how often you open it, your longest
+          session and the hours it gets you most.</p>
+        </div>
+        <div class="phone"><img src="/img/app/patterns.webp" width="720" height="1600" loading="lazy"
+          alt="An app's patterns: 44 minutes a day on average, opened 37 times, longest session 15 minutes, peak hours 9 PM to 10 PM"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section__head">
+        <h2>What you use <em>stays with you.</em></h2>
+      </div>
+      <ul class="promises">
+        <li><h3>Never which apps</h3>Which apps you use and limit, and what is
+        on your screen, never leave your phone.</li>
+        <li><h3>A few counts</h3>Once a day Moly sends numbers, like how often
+        a block came up. One switch turns that off. <a href="/privacy/">See
+        everything it sends</a>.</li>
+        <li><h3>Open source</h3>You don't have to take our word for it.
+        <a href="https://github.com/rubberpencils/moly" target="_blank" rel="noopener">Read
+        the code</a>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section questions">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <div>
+        <details>
+          <summary>Why does Moly need Accessibility?</summary>
+          <p>It is how Moly sees which app is on your screen and puts the wall
+          over one whose time is up. It never reads your messages, what you
+          type or your passwords.</p>
+        </details>
+        <details>
+          <summary>Does time in the background count?</summary>
+          <p>No. Only time on your screen does. Music, downloads and syncing
+          cost nothing.</p>
+        </details>
+        <details>
+          <summary>Which phones does it work on?</summary>
+          <p>Android 8.0 and newer. There is no iPhone version.</p>
+        </details>
+        <details>
+          <summary>How do I remove it?</summary>
+          <p>Uninstall it like any other app, and everything it kept on your
+          phone goes with it. If strict mode is on, turn that off first,
+          through the way out you picked.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section get" id="get">
+    <div class="wrap">
+      <div class="section__head">
+        <h2>Get the test version</h2>
+        <p>Moly is in closed testing on Google Play. Three steps, on your
+        Android phone. Use the Google account your Play Store is signed in
+        with for all three.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <strong>Join the testers group.</strong>
+          Open <a href="https://groups.google.com/g/appblock-testers" target="_blank" rel="noopener">moly-testers</a>
+          and tap <em>Join group</em>.
+          <button type="button" class="shot-btn" data-src="/img/step1-join-group.webp"
+            data-alt="The moly-testers group page on Google Groups, a red arrow pointing at its Join group button">See screenshot</button>
+        </li>
+        <li>
+          <strong>Become a tester.</strong>
+          Open the <a href="https://play.google.com/apps/testing/xyz.robinroy.appblock" target="_blank" rel="noopener">testing page</a>
+          and tap <em>Become a tester</em>. It then says <em>You are a tester.</em>
+          <button type="button" class="shot-btn" data-src="/img/step2-tester.webp"
+            data-alt="The Moly testing page on Google Play, saying You are a tester.">See screenshot</button>
+          <aside class="note note--wait">
+            <strong>Google Play may take about 30 minutes to catch up.</strong>
+            Until then, Moly's Play Store page may say
+            <em>Item not found.</em>
+            <button type="button" class="shot-btn" data-src="/img/play-not-found.webp"
+              data-alt="Google Play showing Item not found. with a Try again button">See screenshot</button>
+            If you did steps 1 and 2 and saw <em>You are a tester.</em>, you're
+            all set: go on to step 3, and if Play isn't ready yet, try again a
+            little later.
+          </aside>
+        </li>
+        <li>
+          <strong>Install Moly.</strong>
+          Open <a href="https://play.google.com/store/apps/details?id=xyz.robinroy.appblock" target="_blank" rel="noopener">Moly on Google Play</a>
+          and tap <em>Install</em>. If Play still says <em>Item not found.</em>,
+          give it a little longer and try again.
+        </li>
+      </ol>
+
+      <aside class="note">
+        <strong>Know someone who'd like to try it?</strong>
+        Share this page, <a id="page-url" href="/" target="_blank" rel="noopener">this page</a><button
+          id="copy-url" class="copy" type="button" title="Copy link"
+          aria-label="Copy link" hidden><svg viewBox="0 0 24 24" width="16"
+          height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2
+          2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2
+          0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button>,
+        not the Play Store or group links. Those only work after the steps
+        above, in order.
       </aside>
-    </li>
-    <li>
-      <strong>Install Moly.</strong>
-      Open <a href="https://play.google.com/store/apps/details?id=xyz.robinroy.appblock" target="_blank" rel="noopener">Moly on Google Play</a>
-      and tap <em>Install</em>. If Play still says <em>Item not found.</em>,
-      give it a little longer and try again.
-    </li>
-  </ol>
+      <script>
+        const pageUrl = document.getElementById("page-url");
+        const copyUrl = document.getElementById("copy-url");
+        pageUrl.href = location.origin + location.pathname;
+        pageUrl.textContent = location.host + location.pathname.replace(/\/$/, "");
+        if (navigator.clipboard) {
+          const copy = async (event) => {
+            event.preventDefault();
+            await navigator.clipboard.writeText(pageUrl.href);
+            copyUrl.dataset.copied = "";
+            copyUrl.title = "Copied!";
+            setTimeout(() => {
+              delete copyUrl.dataset.copied;
+              copyUrl.title = "Copy link";
+            }, 2000);
+          };
+          copyUrl.hidden = false;
+          copyUrl.addEventListener("click", copy);
+          pageUrl.addEventListener("click", copy);
+          pageUrl.title = "Copy link";
+        }
+      </script>
+    </div>
+  </section>
+  </main>
 
-  <aside class="note">
-    <strong>Know someone who'd like to try it?</strong>
-    Share this page, <a id="page-url" href="/" target="_blank" rel="noopener">this page</a><button
-      id="copy-url" class="copy" type="button" title="Copy link"
-      aria-label="Copy link" hidden><svg viewBox="0 0 24 24" width="16"
-      height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2
-      2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2
-      0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button>,
-    not the Play Store or group links. Those only work after the steps
-    above, in order.
-  </aside>
-  <script>
-    const pageUrl = document.getElementById("page-url");
-    const copyUrl = document.getElementById("copy-url");
-    pageUrl.href = location.origin + location.pathname;
-    pageUrl.textContent = location.host + location.pathname.replace(/\/$/, "");
-    if (navigator.clipboard) {
-      const copy = async (event) => {
-        event.preventDefault();
-        await navigator.clipboard.writeText(pageUrl.href);
-        copyUrl.dataset.copied = "";
-        copyUrl.title = "Copied!";
-        setTimeout(() => {
-          delete copyUrl.dataset.copied;
-          copyUrl.title = "Copy link";
-        }, 2000);
-      };
-      copyUrl.hidden = false;
-      copyUrl.addEventListener("click", copy);
-      pageUrl.addEventListener("click", copy);
-      pageUrl.title = "Copy link";
-    }
-  </script>
-
-  <p><a href="https://github.com/rubberpencils/moly" target="_blank" rel="noopener">Source on GitHub</a></p>
-
-  <p><a href="https://discord.gg/4Mm77Mkytw" target="_blank" rel="noopener">Join our Discord server</a></p>
-
-  <p>Any queries? Email <span class="email-menu"><button type="button"
-    class="email-menu__trigger">support@trymoly.com</button><span
-    class="email-menu__list"><button type="button" class="email-menu__copy"
-    data-email="support@trymoly.com">Copy support@trymoly.com</button><a
-    href="mailto:support@trymoly.com">Open default client</a></span></span></p>
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="brand" href="/">Moly</a>
+      <a href="https://github.com/rubberpencils/moly" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/4Mm77Mkytw" target="_blank" rel="noopener">Discord</a>
+      <a href="https://rubberpencils.com/" target="_blank" rel="noopener">rubberpencils</a>
+      <span class="email-menu"><button type="button"
+      class="email-menu__trigger">support@trymoly.com</button><span
+      class="email-menu__list"><button type="button" class="email-menu__copy"
+      data-email="support@trymoly.com">Copy support@trymoly.com</button><a
+      href="mailto:support@trymoly.com">Open default client</a></span></span>
+    </div>
+  </footer>
   <dialog id="shot-viewer" class="shot-viewer" aria-label="Screenshot">
     <button type="button" class="shot-viewer__close" aria-label="Close">&times;</button>
     <img alt="">
   </dialog>
   <script src="/shot-viewer.js"></script>
+  <script type="module" src="/rolling-window.js"></script>
   <script src="/email-menu.js"></script>
 </body>
 </html>

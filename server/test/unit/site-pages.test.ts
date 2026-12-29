@@ -116,6 +116,64 @@ describe("the pages together", () => {
   });
 });
 
+// Every page has the same header and footer, copied by hand (no generator),
+// and nothing on a page may point at a file that isn't there.
+describe("each page's markup", () => {
+  const all = [...pages.map(([file]) => file), "404.html"];
+  const files = siteFiles(dirs);
+  const part = (html: string, tag: string) =>
+    new RegExp(`<${tag} class="site-${tag}">[\\s\\S]*?</${tag}>`).exec(
+      html,
+    )?.[0];
+
+  it.each(all)("web/%s has the home page's header and footer", (file) => {
+    for (const tag of ["header", "footer"]) {
+      expect(part(read(file), tag)).toBeTruthy();
+      expect(part(read(file), tag)).toBe(part(read("index.html"), tag));
+    }
+  });
+
+  it.each([...all, "style.css"])(
+    "web/%s points only at files on the site",
+    (file) => {
+      const source = read(file);
+      const paths = [
+        ...source.matchAll(/(?:href|src|data-src)="(\/[^"/][^"]*|\/)"/g),
+        ...source.matchAll(/url\("(\/[^"]*)"\)/g),
+      ].map((match) => (match[1] ?? "").replace(/#.*$/, ""));
+      expect(paths.length).toBeGreaterThan(0);
+      for (const path of paths) {
+        const served = path.endsWith("/") ? `${path}index.html` : path;
+        expect(files.has(served.slice(1)), path).toBe(true);
+      }
+    },
+  );
+
+  it.each(all)("web/%s links only to ids it, or the home page, has", (file) => {
+    for (const [, page, id] of read(file).matchAll(/href="(\/?)#([^"]+)"/g)) {
+      const target = page ? read("index.html") : read(file);
+      expect(target, `#${id}`).toContain(`id="${id}"`);
+    }
+  });
+
+  it.each(all)("web/%s opens other sites in a new tab", (file) => {
+    for (const [link] of read(file).matchAll(/<a [^>]*href="https:[^>]*>/g)) {
+      expect(link).toContain('target="_blank" rel="noopener"');
+    }
+  });
+
+  it("describes every app screenshot, and gives its size", () => {
+    const shots = [
+      ...read("index.html").matchAll(/<img src="\/img\/app\/[^>]*>/g),
+    ];
+    expect(shots.length).toBeGreaterThan(0);
+    for (const [img] of shots) {
+      expect(img).toMatch(/width="720" height="1600"/);
+      expect(img).toMatch(/alt="[^"]{20,}"/);
+    }
+  });
+});
+
 describe("the icons", () => {
   // The 404 page is opened in a tab too.
   const withIcons = [...pages.map(([file]) => file), "404.html"];
