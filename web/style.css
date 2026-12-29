@@ -366,10 +366,12 @@ button { font: inherit; }
   .hero .stage { margin-top: 1rem; }
   .feature--flip .phone { order: 0; }
   .promises { grid-template-columns: 1fr; }
-  .site-footer .brand { width: 100%; }
+  .site-footer .brand, .site-footer .email-menu { width: 100%; }
   .site-footer .email-menu__list { right: auto; left: 0; }
 }
 @media (max-width: 30rem) {
+  /* Privacy and Terms are in the footer too. */
+  .site-header .wide { display: none; }
   .site-header nav { gap: 0.9rem; }
   .site-header a { font-size: 0.875rem; }
   .site-header .button { padding: 0.45rem 0.8rem; font-size: 0.85rem; }

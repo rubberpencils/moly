@@ -162,6 +162,16 @@ describe("each page's markup", () => {
     }
   });
 
+  it("has Discord at the top, and the policies in the footer for phones", () => {
+    const html = read("index.html");
+    expect(part(html, "header")).toMatch(
+      /href="https:\/\/discord\.gg\/[^"]+"[^>]*>Join Discord</,
+    );
+    for (const path of ["/privacy/", "/terms/"]) {
+      expect(part(html, "footer")).toContain(`href="${path}"`);
+    }
+  });
+
   it("describes every app screenshot, and gives its size", () => {
     const shots = [
       ...read("index.html").matchAll(/<img src="\/img\/app\/[^>]*>/g),
